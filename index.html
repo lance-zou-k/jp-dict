@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b4c7e">
+<title>日中辞書</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+  <div class="searchbar">
+    <input id="q" type="search" placeholder="日语 / 假名 / 罗马字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" lang="ja">
+    <button id="clear" aria-label="清除">✕</button>
+  </div>
+</header>
+
+<main>
+  <div id="boot" class="boot">正在加载内置词典…</div>
+
+  <section id="view-search" class="view">
+    <div id="search-home" class="home">
+      <p>输入日语单词，可以用汉字、假名或罗马字（如 <code lang="ja">taberu</code>）。</p>
+      <p>活用形也能查，比如「食べた」「勉強しました」会找到原形。</p>
+      <p>在词条里长按选中任意词，下方会出现「查」按钮。</p>
+    </div>
+    <ul id="results" class="list"></ul>
+  </section>
+
+  <section id="view-entry" class="view" hidden>
+    <article id="entry"></article>
+  </section>
+
+  <section id="view-history" class="view" hidden>
+    <div class="pagehead"><h2>历史</h2><button id="history-clear" class="link">清空</button></div>
+    <ul id="history-list" class="list"></ul>
+  </section>
+
+  <section id="view-words" class="view" hidden>
+    <div class="pagehead"><h2>生词本</h2><span id="words-count" class="muted"></span></div>
+    <ul id="words-list" class="list"></ul>
+  </section>
+
+  <section id="view-dicts" class="view" hidden>
+    <div class="pagehead"><h2>词典</h2></div>
+
+    <div class="card">
+      <h3>导入 MDX 词典</h3>
+      <p class="muted">同时选中 .mdx 和同名的 .mdd / .css（如果有）。文件只保存在这台手机里。</p>
+      <button id="import-btn" class="primary">选择文件导入</button>
+      <input id="import-file" type="file" multiple hidden>
+      <div id="import-status" class="status"></div>
+    </div>
+
+    <ul id="dict-list" class="dicts"></ul>
+
+    <div class="card">
+      <h3>内置：维基词典</h3>
+      <p class="muted">日文释义来自日语维基词典，中文释义来自中文维基词典（CC BY-SA）。</p>
+      <button id="offline-btn">下载全部，离线使用（约 40 MB）</button>
+      <div id="offline-status" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h3>设置</h3>
+      <label class="setting"><input type="checkbox" id="zh-open"> 中文释义默认展开</label>
+      <div id="storage" class="muted"></div>
+    </div>
+  </section>
+</main>
+
+<button id="selbtn" class="selbtn" hidden></button>
+
+<nav>
+  <button data-v="search" class="on"><span>🔍</span>查词</button>
+  <button data-v="history"><span>🕘</span>历史</button>
+  <button data-v="words"><span>★</span>生词本</button>
+  <button data-v="dicts"><span>📚</span>词典</button>
+</nav>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
