@@ -3,8 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2b4c7e" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#2b4c7e">
+<script>
+// apply theme before first paint: auto | light | dark
+(function () {
+  var t = 'auto';
+  try { t = (JSON.parse(localStorage.getItem('jpdict.settings') || '{}').theme) || 'auto'; } catch (e) {}
+  var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=color-scheme]').content = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : '#2b4c7e';
+})();
+</script>
 <title>日中辞書</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -66,8 +77,13 @@
 
     <div class="card">
       <h3>设置</h3>
+      <div class="muted">外观</div>
+      <div class="seg" id="theme-seg">
+        <button data-t="auto">跟随系统</button><button data-t="light">浅色</button><button data-t="dark">纯黑</button>
+      </div>
       <label class="setting"><input type="checkbox" id="zh-open"> 中文释义默认展开</label>
       <div id="storage" class="muted"></div>
+      <div id="version" class="muted"></div>
     </div>
   </section>
 </main>

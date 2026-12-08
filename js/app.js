@@ -6,7 +6,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const B = new Builtin();
 const SETTINGS_KEY = 'jpdict.settings';
-const settings = Object.assign({ zhOpen: false }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+const APP_VERSION = '2026-12-08 · 4';
+const settings = Object.assign({ zhOpen: false, theme: 'auto' }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 const DATA_CACHE = 'jpdict-data-v1';
 
@@ -438,7 +439,7 @@ async function renderDicts() {
         <button data-a="down" ${i === metas.length - 1 ? 'disabled' : ''}>下移</button>
         ${m.type === 'yomitan' ? '' : '<button data-a="res">添加 MDD/CSS</button>'}
         <button data-a="del" class="danger">删除</button>
-      </div></li>`).join('') : '<li class="empty">还没有导入词典。找到 MDX 文件后点上面的按钮导入。</li>';
+      </div></li>`).join('') : '<li class="empty">还没有导入词典。找到词典文件（.zip 或 .mdx）后点上面的按钮导入。</li>';
 
   ul.querySelectorAll('li[data-id]').forEach((li) => {
     const id = li.dataset.id;
@@ -465,6 +466,8 @@ async function renderDicts() {
   });
 
   $('#zh-open').checked = settings.zhOpen;
+  document.querySelectorAll('#theme-seg button').forEach((b) => b.classList.toggle('on', b.dataset.t === settings.theme));
+  $('#version').textContent = '版本 ' + APP_VERSION;
   if (builtinReady) {
     const n = await cachedShardCount();
     $('#offline-status').textContent = n >= B.meta.shards ? '✓ 已全部下载，可离线使用' : `已缓存 ${n} / ${B.meta.shards} 个数据包`;
@@ -490,6 +493,20 @@ $('#import-file').addEventListener('change', async (e) => {
   renderDicts();
 });
 $('#import-btn').addEventListener('click', () => $('#import-file').click());
+function applyTheme() {
+  const t = settings.theme;
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  $('meta[name=color-scheme]').content = dark ? 'dark' : 'light';
+  $('meta[name=theme-color]').content = dark ? '#000000' : '#2b4c7e';
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+document.querySelectorAll('#theme-seg button').forEach((b) => b.addEventListener('click', () => {
+  settings.theme = b.dataset.t;
+  saveSettings();
+  applyTheme();
+  document.querySelectorAll('#theme-seg button').forEach((x) => x.classList.toggle('on', x === b));
+}));
 $('#zh-open').addEventListener('change', (e) => { settings.zhOpen = e.target.checked; saveSettings(); });
 
 $('#offline-btn').addEventListener('click', async () => {

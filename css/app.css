@@ -2,12 +2,8 @@
   --bg: #f6f5f1; --card: #fff; --fg: #1d1d1f; --muted: #6b6b70; --line: #e4e2dc;
   --accent: #2b4c7e; --accent-soft: #e8eef7; --zh: #8a5a12; --zh-soft: #fbf3e4; --danger: #b3261e;
   --navh: 58px;
-  color-scheme: light dark;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  /* true black for OLED screens: black pixels are switched off */
-  :root { --bg: #000; --card: #000; --fg: #e2e2e4; --muted: #8e8e95; --line: #222326;
-    --accent: #8fb3ea; --accent-soft: #14202f; --zh: #e0b36a; --zh-soft: #1e1909; --danger: #f2827a; }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; }
@@ -82,7 +78,6 @@ main { max-width: 760px; margin: 0 auto; }
 .selbtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--navh) + env(safe-area-inset-bottom) + 14px);
   z-index: 30; border: 0; background: var(--accent); color: #fff; border-radius: 22px; padding: 10px 22px; font-size: 16px;
   box-shadow: 0 4px 14px rgba(0,0,0,.25); max-width: 90vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (prefers-color-scheme: dark) { .selbtn { color: #111; } }
 
 .pagehead { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 16px 6px; }
 .pagehead h2 { margin: 0; font-size: 22px; }
@@ -93,7 +88,6 @@ main { max-width: 760px; margin: 0 auto; }
 .card p { margin: 0 0 10px; }
 .card button, .dctl button, .dctl select { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 7px 12px; }
 .card button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-@media (prefers-color-scheme: dark) { .card button.primary { color: #111; } }
 .status { font-size: 14px; color: var(--accent); margin-top: 8px; word-break: break-all; }
 .status:empty { display: none; }
 .setting { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
@@ -112,9 +106,20 @@ nav button { flex: 1; border: 0; background: none; height: var(--navh); color: v
 nav button span { font-size: 19px; line-height: 1; }
 nav button.on { color: var(--accent); font-weight: 600; }
 
-/* OLED dark mode overrides (kept last so they win) */
-@media (prefers-color-scheme: dark) {
-  header { background: #000; border-bottom: 1px solid var(--line); }
-  .searchbar { background: #111214; }
-  .card, .dicts li, .mdx { border: 1px solid var(--line); }
+
+/* True-black theme for OLED screens (black pixels are switched off).
+   Applied with the .dark class so it does not depend on the browser's own dark mode. */
+:root.dark {
+  --bg: #000; --card: #000; --fg: #e2e2e4; --muted: #8e8e95; --line: #222326;
+  --accent: #8fb3ea; --accent-soft: #14202f; --zh: #e0b36a; --zh-soft: #1e1909; --danger: #f2827a;
+  color-scheme: dark;
 }
+.dark body { background: #000; }
+.dark header { background: #000; border-bottom: 1px solid var(--line); }
+.dark .searchbar { background: #111214; }
+.dark .card, .dark .dicts li, .dark .mdx { border: 1px solid var(--line); }
+.dark .selbtn, .dark .card button.primary { color: #111; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin: 6px 0 10px; }
+.seg button { flex: 1; border: 0 !important; border-radius: 0 !important; background: none !important; padding: 8px 4px !important; }
+.seg button.on { background: var(--accent) !important; color: #fff; }
+.dark .seg button.on { color: #111; }
