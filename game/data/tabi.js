@@ -70,7 +70,7 @@ export const DESTS = [
     sv: { n: 'お城のプラモデル', y: 'おしろのプラモデル', e: '🏯', zh: '城堡拼装模型。' } },
   { id: 'miyajima', n: '宮島', y: 'みやじま', r: 'chugoku', e: '⛩️', tags: ['shrine', 'sea', 'food'], q: 'Miyajima Itsukushima torii',
     sv: { n: 'もみじまんじゅう', y: 'もみじまんじゅう', e: '🍁', zh: '红叶形状的豆沙小蛋糕。' } },
-  { id: 'onomichi', n: '尾道の坂道', y: 'おのみちのさかみち', r: 'chugoku', e: '🐈', tags: ['oldtown', 'sea'], q: 'Onomichi cat alley',
+  { id: 'onomichi', n: '尾道の坂道', y: 'おのみちのさかみち', r: 'chugoku', e: '🐈', tags: ['oldtown', 'sea'], q: 'Onomichi Hiroshima',
     sv: { n: 'ねこの石', y: 'ねこのいし', e: '🪨', zh: '画成猫的小石头，「猫之细道」的名物。' } },
   { id: 'dogo', n: '道後温泉', y: 'どうごおんせん', r: 'chugoku', e: '♨️', tags: ['onsen', 'oldtown'], q: 'Dogo onsen',
     sv: { n: '坊っちゃん団子', y: 'ぼっちゃんだんご', e: '🍡', zh: '三色团子，名字来自夏目漱石的《少爷》。' } },

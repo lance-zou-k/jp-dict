@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>2.5D demo · ミドリ</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070a; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; touch-action: none; }
+  canvas { display: block; }
+  #fx { position: absolute; pointer-events: none; }
+  .bubble { position: absolute; left: 50%; top: 16%; transform: translate(-50%, -10px) scale(.6); opacity: 0; background: #fffdf5; color: #3b2f25; padding: 10px 16px; border-radius: 18px; font: 700 17px "Noto Sans CJK JP", sans-serif; transition: .25s cubic-bezier(.2, 1.5, .4, 1); pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  .bubble::after { content: ''; position: absolute; left: 30%; bottom: -8px; border: 8px solid transparent; border-top-color: #fffdf5; border-bottom: 0; }
+  .bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .bar { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 14px); display: flex; justify-content: center; gap: 8px; }
+  .bar button { border: 0; border-radius: 14px; padding: 9px 14px; background: rgba(20,22,28,.8); color: #eee; font-size: 14px; backdrop-filter: blur(6px); }
+  .bar button.on { background: #8fe3a0; color: #13261a; font-weight: 700; }
+  .hint { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(255,255,255,.6); }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="gl"></canvas><canvas id="fx"></canvas><div class="bubble" id="bubble"></div></div>
+<div class="hint">拖动画面或倾斜手机 · 点ミドリ</div>
+<div class="bar"><button data-t="0">朝</button><button data-t="1">昼</button><button data-t="2">夕方</button><button data-t="3">夜</button></div>
+<script>
+// One anime illustration + a depth map estimated from it = a scene that moves with the phone.
+const gl = document.getElementById('gl').getContext('webgl', { premultipliedAlpha: false });
+const fx = document.getElementById('fx'), fc = fx.getContext('2d');
+const load = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+const VS = `attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x * .5 + .5, .5 - p.y * .5); gl_Position = vec4(p, 0., 1.); }`;
+const FS = `precision mediump float; varying vec2 uv; uniform sampler2D img, dep; uniform vec2 off; uniform float t, hop; uniform vec3 tint, lift;
+void main(){
+  vec2 u = uv;
+  for (int k = 0; k < 3; k++) { float d = texture2D(dep, u).r; u = uv - off * (d - .45) * .022; }
+  float d = texture2D(dep, u).r;
+  float m = smoothstep(.62, .8, d);                       // the character (nearest layer)
+  float breathe = sin(t * 1.9) * .0035 * (1. - u.y);      // chest rises, feet stay put
+  u.y += m * (breathe + hop * (1. - u.y) * .06);
+  u.x += m * sin(t * .9) * .0015;
+  float far = 1. - smoothstep(.2, .55, d);                 // background: leaves sway, water shimmers
+  u.x += far * sin(u.y * 30. + t * 1.3) * .0012;
+  u.y += far * step(.62, u.y) * sin(u.x * 60. + t * 2.5) * .0018;
+  vec4 c = texture2D(img, u);
+  vec3 col = c.rgb * tint + lift * (1. - d * .6);
+  gl_FragColor = vec4(col, 1.);
+}`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = (n) => gl.getUniformLocation(prog, n);
+function tex(img, unit) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+// time of day: [tint, additive lift, firefly count]
+const TOD = [[[1.05, 1.0, .95], [.05, .03, 0], 0], [[1, 1, 1], [0, 0, 0], 0], [[1.12, .86, .7], [.06, .01, 0], 8], [[.45, .55, .85], [0, .01, .04], 26]];
+let tod = [0, 1, 2, 3][Math.min(3, Math.floor(((new Date().getHours() + 18) % 24) / 6))]; // 6-12 朝, 12-18 昼, 18-24 夕/夜
+{ const h = new Date().getHours(); tod = h < 5 || h >= 19 ? 3 : h < 10 ? 0 : h < 16 ? 1 : 2; }
+let cur = { tint: TOD[tod][0].slice(), lift: TOD[tod][1].slice() };
+const bars = document.querySelectorAll('.bar button');
+const setTod = (k) => { tod = k; bars.forEach((b) => b.classList.toggle('on', +b.dataset.t === k)); };
+bars.forEach((b) => b.onclick = () => setTod(+b.dataset.t)); setTod(tod);
+
+let W, H, aspect = 1;
+function size() {
+  const vw = innerWidth, vh = innerHeight; let w = vw, h = vw / aspect; if (h < vh) { h = vh; w = vh * aspect; }
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  for (const c of [gl.canvas, fx]) { c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px'; }
+  W = w; H = h; gl.viewport(0, 0, gl.canvas.width, gl.canvas.height); fc.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+// input: drag, tilt, and a slow idle drift
+let tx = 0, ty = 0, ox = 0, oy = 0, drag = null, tilt = null, hop = 0, hopV = 0;
+const stage = document.getElementById('stage');
+stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, sx: tx, sy: ty, moved: 0 }; });
+addEventListener('pointermove', (e) => { if (!drag) return; const dx = (e.clientX - drag.x) / innerWidth, dy = (e.clientY - drag.y) / innerHeight; drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy)); tx = Math.max(-.8, Math.min(.8, drag.sx + dx * 2.5)); ty = Math.max(-.8, Math.min(.8, drag.sy + dy * 2.5)); });
+addEventListener('pointerup', (e) => { if (drag && drag.moved < .02) tap(e); drag = null; });
+addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; tilt = [Math.max(-1, Math.min(1, e.gamma / 25)), Math.max(-1, Math.min(1, (e.beta - 45) / 25))]; });
+const LINES = ['きゅうり、{食|た}べるっす？', 'おはようっす！', '{旅|たび}に{行|い}きたいっす〜', 'お{皿|さら}、{乾|かわ}いてないっすか？', 'ホタル、きれいっすね！'];
+const bubble = document.getElementById('bubble');
+let bubbleT = 0;
+function tap(e) {
+  hopV = 3.2; let line = LINES[Math.floor(Math.random() * LINES.length)];
+  if (tod === 0) line = 'おはようっす！'; else if (tod === 3 && Math.random() < .5) line = 'ホタル、きれいっすね！';
+  bubble.innerHTML = line.replace(/\{([^|]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>');
+  bubble.classList.add('show'); clearTimeout(bubbleT); bubbleT = setTimeout(() => bubble.classList.remove('show'), 2200);
+}
+// fireflies / dust motes
+const flies = Array.from({ length: 30 }, () => ({ x: Math.random(), y: .3 + Math.random() * .6, p: Math.random() * 6, s: .4 + Math.random() }));
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+  const [gx, gy] = tilt || [0, 0];
+  const goalX = (drag || !tilt ? tx : gx) + Math.sin(t * .3) * .15, goalY = (drag || !tilt ? ty : gy) + Math.cos(t * .23) * .1;
+  ox += (goalX - ox) * Math.min(1, dt * 4); oy += (goalY - oy) * Math.min(1, dt * 4);
+  hopV -= dt * 22; hop = Math.max(0, hop + hopV * dt); if (hop === 0) hopV = Math.max(0, hopV);
+  for (let k = 0; k < 3; k++) { cur.tint[k] += (TOD[tod][0][k] - cur.tint[k]) * dt * 2; cur.lift[k] += (TOD[tod][1][k] - cur.lift[k]) * dt * 2; }
+  gl.uniform2f(U('off'), ox, -oy); gl.uniform1f(U('t'), t); gl.uniform1f(U('hop'), hop);
+  gl.uniform3fv(U('tint'), cur.tint); gl.uniform3fv(U('lift'), cur.lift);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  fc.clearRect(0, 0, W, H);
+  const n = TOD[tod][2];
+  for (let k = 0; k < n; k++) {
+    const f = flies[k]; f.p += dt * f.s;
+    const x = (f.x + Math.sin(f.p * .7) * .03 - ox * .02) * W, y = (f.y + Math.cos(f.p * .5) * .03 - oy * .02) * H;
+    const a = .35 + .65 * Math.max(0, Math.sin(f.p * 2.3));
+    const g = fc.createRadialGradient(x, y, 0, x, y, 10); g.addColorStop(0, `rgba(230,255,150,${a})`); g.addColorStop(1, 'rgba(230,255,150,0)');
+    fc.fillStyle = g; fc.beginPath(); fc.arc(x, y, 10, 0, 7); fc.fill();
+  }
+  requestAnimationFrame(frame);
+}
+Promise.all([load('scene.webp'), load('depth.png')]).then(([img, dep]) => {
+  aspect = img.width / img.height; tex(img, 0); tex(dep, 1);
+  gl.uniform1i(U('img'), 0); gl.uniform1i(U('dep'), 1);
+  size(); addEventListener('resize', size); requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
