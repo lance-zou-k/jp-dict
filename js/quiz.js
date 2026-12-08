@@ -36,7 +36,7 @@ export async function deleteBank(id) {
 }
 
 let cache = null;
-async function allQuestions() {
+export async function allQuestions() {
   if (cache) return cache;
   const d = await dir();
   const qs = [];
@@ -52,7 +52,7 @@ async function allQuestions() {
 
 // ---- progress: uid -> [attempts, correct, lastResult(1/0), lastTime]
 const prog = () => getJSON(PROG_KEY, {});
-function record(uid, ok) {
+export function record(uid, ok) {
   const p = prog();
   const r = p[uid] || [0, 0, 0, 0];
   r[0]++; if (ok) r[1]++; r[2] = ok ? 1 : 0; r[3] = Date.now();
@@ -166,7 +166,7 @@ async function selectQuestions(sel) {
 }
 
 // question text: __x__ → underline, （　） blank highlighted
-function qHtml(t) {
+export function qHtml(t) {
   return esc(t).replace(/__(.+?)__/g, '<u>$1</u>').replace(/（[\s　]*）/g, '<span class="blank">（　　　）</span>');
 }
 

@@ -1,9 +1,11 @@
 // Offline support: app shell is network-first (falls back to cache offline), dictionary data cache-first.
 // Requests bypass the browser HTTP cache: GitHub Pages sets max-age=600, which would otherwise
 // let an old copy be stored as the "new" version.
-const SHELL = 'jpdict-shell-v7';
+const SHELL = 'jpdict-shell-v8';
+const GAMEIMG = 'jpdict-gameimg-v1';
 const DATA = 'jpdict-data-v1';
-const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/builtin.js', 'js/kana.js', 'js/mdict.js', 'js/store.js', 'js/yomitan.js', 'js/quiz.js', 'js/sync.js',
+const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/builtin.js', 'js/kana.js', 'js/mdict.js', 'js/store.js', 'js/yomitan.js', 'js/quiz.js', 'js/sync.js', 'js/game.js', 'css/game.css',
+  'game/data/asakusa.js', 'game/data/asakusa-map.js', 'game/data/world.js', 'game/data/story.js', 'game/data/credits.json',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const DATA_FILES = ['data/index.txt', 'data/heads.txt', 'data/meta.json'];
 
@@ -19,7 +21,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (![SHELL, DATA].includes(k)) await caches.delete(k);
+    for (const k of await caches.keys()) if (![SHELL, DATA, GAMEIMG].includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -27,9 +29,10 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname.includes('/data/')) {
+  const isImg = url.pathname.includes('/game/img/');
+  if (isImg || (url.pathname.includes('/data/') && !url.pathname.includes('/game/'))) {
     e.respondWith((async () => {
-      const c = await caches.open(DATA);
+      const c = await caches.open(isImg ? GAMEIMG : DATA);
       const hit = await c.match(e.request);
       if (hit) return hit;
       const r = await fetch(e.request);

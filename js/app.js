@@ -2,13 +2,14 @@ import { Builtin } from './builtin.js';
 import { norm, isRomaji, romaji2hira, deinflect } from './kana.js';
 import * as store from './store.js';
 import * as quiz from './quiz.js';
+import * as game from './game.js';
 import { getSync, saveSync, syncNow } from './sync.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const B = new Builtin();
 const SETTINGS_KEY = 'jpdict.settings';
-const APP_VERSION = '2026-12-08 · 6';
+const APP_VERSION = '2026-12-08 · 7';
 const settings = Object.assign({ zhOpen: false, theme: 'auto' }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 const DATA_CACHE = 'jpdict-data-v1';
@@ -53,8 +54,10 @@ function navigate(state, replace = false) {
 window.addEventListener('popstate', (e) => render(e.state || { v: 'search', q: '' }));
 
 function showView(v) {
-  document.querySelectorAll('.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'entry' && b.dataset.v === 'search') || (v === 'practice' && b.dataset.v === 'quiz')));
+  const vv = v.startsWith('tabi') ? 'tabi' : v;
+  document.querySelectorAll('.view').forEach((el) => { el.hidden = el.id !== 'view-' + vv; });
+  document.body.classList.toggle('in-tabi', vv === 'tabi');
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'entry' && b.dataset.v === 'search') || (v === 'practice' && b.dataset.v === 'quiz') || (v.startsWith('tabi') && b.dataset.v === 'tabi')));
   hideSelBtn();
 }
 
@@ -71,6 +74,7 @@ async function render(state) {
   else if (state.v === 'words') { showView('words'); renderWords(); }
   else if (state.v === 'dicts') { showView('dicts'); renderDicts(); }
   else if (state.v === 'quiz') { showView('quiz'); await quiz.renderHome($('#quiz-home'), { navigate }); }
+  else if (state.v.startsWith('tabi')) { showView(state.v); await game.render($('#tabi'), state, { navigate }); }
   else if (state.v === 'practice') { showView('practice'); await quiz.renderPractice($('#practice'), state, { navigate }); }
   window.scrollTo(0, state.scroll || 0);
 }
