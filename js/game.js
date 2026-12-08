@@ -167,7 +167,7 @@ function home(box) {
     <div class="g-area">
       <div class="g-areahead"><b lang="ja">${esc(AREA.name)}</b><span>${esc(AREA.yomi)} · ${esc(AREA.lv)}</span></div>
       ${bi(AREA.intro, 'small')}
-      <div class="g-map"><svg role="img" aria-label="浅草地图"></svg><span class="g-maphint">⤢ 点地图放大</span></div>
+      <div class="g-map"><svg role="img" aria-label="浅草地图"></svg><span class="g-maphint">⤢ 点地图放大</span><span class="g-mapattr">© OpenStreetMap contributors</span></div>
       <div class="g-legend"><span><i class="l0"></i>未去</span><span><i class="l1"></i>表</span><span><i class="l2"></i>里</span><span><i class="l3"></i>奥</span><span><i class="lx"></i>今日限定</span></div>
     </div>
     <div class="g-row">
@@ -208,6 +208,9 @@ function mapBase() {
   let g = `<rect class="m-land" x="-2000" y="-2000" width="${W + 4000}" height="${H + 4000}"/>`;
   for (const a of MAP.areas || []) g += `<path class="m-${a.k}" d="${path(a.pts)}Z"/>`;
   const lines = MAP.lines || [];
+  const [bs, bw, bn, be] = AREA.bounds;
+  const riverW = (W / ((be - bw) * 111320 * Math.cos(((bs + bn) / 2) * Math.PI / 180))) * 170; // ~170 m wide
+  for (const l of lines) if (l.k === 'river') g += `<path class="m-river" stroke-width="${riverW.toFixed(1)}" d="${path(l.pts)}"/>`;
   const order = ['street', 'road', 'walk', 'major', 'bridge'];
   for (const l of lines) if (l.k === 'rail') g += `<path class="m-rail" d="${path(l.pts)}"/><path class="m-rail2" d="${path(l.pts)}"/>`;
   for (const k of order) for (const l of lines) if (l.k === k) g += `<path class="m-case m-${k}c" stroke-width="${ROADW[k][0]}" d="${path(l.pts)}"/>`;
@@ -268,7 +271,9 @@ function mountMap(svg, initial, fit) {
     const r = svg.getBoundingClientRect();
     const w = v[2], h = fit ? H : w * (r.height / r.width);
     svg.setAttribute('viewBox', `${v[0]} ${v[1]} ${w} ${h}`);
-    ov.innerHTML = mapOverlay((r.width || 360) / w);
+    const k = (r.width || 360) / w;
+    svg.classList.toggle('far', k < 0.6);
+    ov.innerHTML = mapOverlay(k);
   };
   set(v);
   return { set, get: () => v, W, H };
@@ -292,7 +297,7 @@ function mapPreview(box) {
 }
 function mapFull(box, state) {
   box.innerHTML = `<div class="g-mapfs"><svg role="img" aria-label="浅草地图"></svg>
-    <button class="g-back2" aria-label="返回">‹</button><button class="g-mapfit">全图</button>
+    <button class="g-back2" aria-label="返回">‹</button><button class="g-mapfit">全图</button><span class="g-mapattr fs">© OpenStreetMap contributors</span>
     <div class="g-legend fs"><span><i class="l0"></i>未去</span><span><i class="l1"></i>表</span><span><i class="l2"></i>里</span><span><i class="l3"></i>奥</span><span><i class="lx"></i>今日限定</span></div></div>`;
   box.querySelector('.g-back2').onclick = () => history.back();
   const svg = box.querySelector('svg');

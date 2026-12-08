@@ -57,8 +57,15 @@ rt { font-size: 0.5em; color: var(--g-mute); }
 .g-map { position: relative; margin: 8px -4px 0; border-radius: 14px; overflow: hidden; background: var(--m-land); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
 .g-map svg { display: block; width: 100%; aspect-ratio: 1000 / 880; touch-action: pan-y; }
 .g-maphint { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: var(--m-ink); background: rgba(255,255,255,.85); border-radius: 10px; padding: 2px 8px; pointer-events: none; }
+.g-mapattr { position: absolute; left: 6px; bottom: 4px; font-size: 9px; color: #7a6a58; background: rgba(255,255,255,.7); border-radius: 6px; padding: 0 4px; pointer-events: none; }
+.g-mapattr.fs { bottom: calc(env(safe-area-inset-bottom) + 66px); left: 12px; }
 .m-land { fill: var(--m-land); }
 .m-water { fill: var(--m-water); }
+.m-river { fill: none; stroke: var(--m-water); stroke-linecap: round; stroke-linejoin: round; }
+.far .m-streetc { display: none; }
+.far .m-fill.m-street { stroke-width: 1.6px; stroke: #fffaf2; }
+.far .m-walkc { display: none; }
+.far .m-fill.m-walk { stroke-width: 3px; }
 .m-park { fill: var(--m-park); }
 .m-temple { fill: var(--m-temple); stroke: var(--m-templeb); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .m-case, .m-fill { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
