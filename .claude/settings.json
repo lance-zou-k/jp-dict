@@ -1,0 +1,10 @@
+{
+  "attribution": { "commit": "", "pr": "" },
+  "includeCoAuthoredBy": false,
+  "env": {
+    "GIT_AUTHOR_NAME": "lance-zou-k",
+    "GIT_AUTHOR_EMAIL": "259901567+lance-zou-k@users.noreply.github.com",
+    "GIT_COMMITTER_NAME": "lance-zou-k",
+    "GIT_COMMITTER_EMAIL": "259901567+lance-zou-k@users.noreply.github.com"
+  }
+}
