@@ -5,8 +5,9 @@
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #151618; --card: #1f2023; --fg: #e8e8ea; --muted: #9a9aa2; --line: #2f3034;
-    --accent: #8fb3ea; --accent-soft: #243247; --zh: #e0b36a; --zh-soft: #2d2618; --danger: #f2827a; }
+  /* true black for OLED screens: black pixels are switched off */
+  :root { --bg: #000; --card: #000; --fg: #e2e2e4; --muted: #8e8e95; --line: #222326;
+    --accent: #8fb3ea; --accent-soft: #14202f; --zh: #e0b36a; --zh-soft: #1e1909; --danger: #f2827a; }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; }
@@ -110,3 +111,10 @@ nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
 nav button { flex: 1; border: 0; background: none; height: var(--navh); color: var(--muted); font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 nav button span { font-size: 19px; line-height: 1; }
 nav button.on { color: var(--accent); font-weight: 600; }
+
+/* OLED dark mode overrides (kept last so they win) */
+@media (prefers-color-scheme: dark) {
+  header { background: #000; border-bottom: 1px solid var(--line); }
+  .searchbar { background: #111214; }
+  .card, .dicts li, .mdx { border: 1px solid var(--line); }
+}
