@@ -130,7 +130,7 @@ export async function practiceStats() {
     if (inSrs(r) && r[4] >= 2) mastered++;
     if (r[0] - r[1] >= 3) wrong3 = 1;
   }
-  const hex = [...new Set(qs.map((q) => q.lv))].some((lv) => radarScores(qs.filter((q) => q.lv === lv), p).every((a) => a.n >= 20 && a.score >= 85)) ? 1 : 0;
+  const hex = [...new Set(qs.map((q) => q.lv))].some((lv) => radarScores(qs.filter((q) => q.lv === lv), p).every(hexOk)) ? 1 : 0;
   return { streak: Math.max(M.streak.best, 0), daily: M.dailyCount, night: M.night, correct: M.correct, combo: M.combo, mastered, wrong3, acc, hex, lv: levelMastery(qs, p) };
 }
 // ---- ability radar: six skills, scored by each question's latest result
@@ -168,6 +168,8 @@ function radarSvg(now, prev, hex) {
   });
   return `<svg class="radar" viewBox="0 0 ${W} ${H}" role="img" aria-label="能力雷达图">${g}</svg>`;
 }
+// enough answers for the hexagon: 20, or 80% of a small question type
+const hexOk = (a) => a.total > 0 && a.n >= Math.min(20, Math.ceil(a.total * 0.8)) && a.score >= 85;
 const grade = (v) => v == null ? '–' : v >= 90 ? 'S' : v >= 80 ? 'A' : v >= 65 ? 'B' : v >= 50 ? 'C' : 'D';
 function radarCard(qs, p, lv, M) {
   const lvq = qs.filter((q) => q.lv === lv);
@@ -179,7 +181,7 @@ function radarCard(qs, p, lv, M) {
   const old = Object.keys(H).map(Number).filter((d) => d <= today - 7).sort((a, b) => b - a)[0];
   const prev = old != null ? H[old] : null;
   const tested = now.filter((a) => a.n >= 5);
-  const hex = now.every((a) => a.n >= 20 && a.score >= 85);
+  const hex = now.every(hexOk);
   let msg;
   if (!tested.length) msg = '先做几组题，这里就会画出你的能力图。每项至少答 5 题才开始分析。';
   else if (hex) msg = '<b>六边形战士！</b>六项全部 85 分以上，没有短板。';
@@ -200,7 +202,7 @@ function radarCard(qs, p, lv, M) {
     ${radarSvg(now, prev, hex)}
     <div class="qrd-legend"><span><i class="now"></i>现在</span>${prev ? '<span><i class="prev"></i>一周前</span>' : ''}</div>
     <div class="qrd-msg">${msg}</div>
-    <div class="qrd-rows">${now.map((a) => `<div class="${a.n ? '' : 'none'}"><b>${a.k}</b><span class="qbar"><i style="width:${a.score ?? 0}%"></i></span><em class="g-${grade(a.score)}">${grade(a.score)}</em><small>${a.known}/${a.n} 对 · 共 ${a.total} 题</small></div>`).join('')}</div></div>`;
+    <div class="qrd-rows">${now.map((a) => `<div class="${a.n ? '' : 'none'}"><b>${a.k}</b><span class="qbar"><i style="width:${a.score ?? 0}%"></i></span><em class="g-${grade(a.score)}">${grade(a.score)}</em><small>${a.known}/${a.n} 对 · 共 ${a.total} 题${a.total && a.total < 40 ? ' · 题少' : ''}</small></div>`).join('')}</div></div>`;
 }
 
 const DAILY_N = 15;
