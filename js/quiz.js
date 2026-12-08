@@ -130,8 +130,79 @@ export async function practiceStats() {
     if (inSrs(r) && r[4] >= 2) mastered++;
     if (r[0] - r[1] >= 3) wrong3 = 1;
   }
-  return { streak: Math.max(M.streak.best, 0), daily: M.dailyCount, night: M.night, correct: M.correct, combo: M.combo, mastered, wrong3, acc, lv: levelMastery(qs, p) };
+  const hex = [...new Set(qs.map((q) => q.lv))].some((lv) => radarScores(qs.filter((q) => q.lv === lv), p).every((a) => a.n >= 20 && a.score >= 85)) ? 1 : 0;
+  return { streak: Math.max(M.streak.best, 0), daily: M.dailyCount, night: M.night, correct: M.correct, combo: M.combo, mastered, wrong3, acc, hex, lv: levelMastery(qs, p) };
 }
+// ---- ability radar: six skills, scored by each question's latest result
+const AXES = [
+  { k: '读音', types: ['汉字读音'], sec: '文字' },
+  { k: '书写', types: ['汉字书写'] },
+  { k: '词汇', types: ['语境选词'], sec: '語彙' },
+  { k: '用法', types: ['近义替换', '词语用法'] },
+  { k: '语法', types: ['语法填空'], sec: '文法' },
+  { k: '文章', types: ['句子组合', '文章语法'], sec: '読解' },
+];
+const axisOf = (q) => (AXES.find((a) => a.types.includes(q.type)) || AXES.find((a) => a.sec === q.sec) || AXES[5]).k;
+/** Per axis: n answered, known (latest answer right), total, and a score that is pulled toward 50 while n is small. */
+function radarScores(qs, p) {
+  return AXES.map((a) => {
+    const list = qs.filter((q) => axisOf(q) === a.k);
+    let n = 0, known = 0;
+    for (const q of list) { const r = p[q.uid]; if (r) { n++; if (isKnown(r)) known++; } }
+    return { k: a.k, n, known, total: list.length, score: n ? Math.round(((known + 2.5) / (n + 5)) * 100) : null };
+  });
+}
+function radarSvg(now, prev, hex) {
+  const W = 320, H = 270, cx = W / 2, cy = 138, R = 92;
+  const pt = (i, v) => { const a = -Math.PI / 2 + (i * Math.PI) / 3; return [cx + Math.cos(a) * R * v, cy + Math.sin(a) * R * v]; };
+  const poly = (vals) => vals.map((v, i) => pt(i, Math.max(0, v ?? 0) / 100).map((x) => x.toFixed(1)).join(',')).join(' ');
+  let g = '';
+  for (const f of [0.25, 0.5, 0.75, 1]) g += `<polygon class="rd-ring" points="${poly(AXES.map(() => f * 100))}"/>`;
+  AXES.forEach((_, i) => { const [x, y] = pt(i, 1); g += `<line class="rd-axis" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`; });
+  if (prev) g += `<polygon class="rd-prev" points="${poly(prev)}"/>`;
+  g += `<polygon class="rd-now ${hex ? 'hex' : ''}" points="${poly(now.map((a) => a.score))}"/>`;
+  now.forEach((a, i) => { const [x, y] = pt(i, (a.score ?? 0) / 100); g += `<circle class="rd-dot ${a.score == null ? 'none' : ''}" cx="${x}" cy="${y}" r="4"><title>${a.k} ${a.score ?? '未测'}（答过 ${a.n} 题，${a.known} 题最近一次答对）</title></circle>`; });
+  now.forEach((a, i) => {
+    const [x, y] = pt(i, 1.22);
+    g += `<text class="rd-lab" x="${x}" y="${y - 6}">${a.k}</text><text class="rd-val ${a.score == null ? 'none' : ''}" x="${x}" y="${y + 11}">${a.score ?? '未测'}</text>`;
+  });
+  return `<svg class="radar" viewBox="0 0 ${W} ${H}" role="img" aria-label="能力雷达图">${g}</svg>`;
+}
+const grade = (v) => v == null ? '–' : v >= 90 ? 'S' : v >= 80 ? 'A' : v >= 65 ? 'B' : v >= 50 ? 'C' : 'D';
+function radarCard(qs, p, lv, M) {
+  const lvq = qs.filter((q) => q.lv === lv);
+  const now = radarScores(lvq, p);
+  const today = dayNum();
+  // one snapshot per day, to compare with a week ago
+  const H = ((M.hist ||= {})[lv] ||= {});
+  if (now.some((a) => a.n)) { H[today] = now.map((a) => a.score); for (const d of Object.keys(H)) if (+d < today - 40) delete H[d]; saveMeta(M); }
+  const old = Object.keys(H).map(Number).filter((d) => d <= today - 7).sort((a, b) => b - a)[0];
+  const prev = old != null ? H[old] : null;
+  const tested = now.filter((a) => a.n >= 5);
+  const hex = now.every((a) => a.n >= 20 && a.score >= 85);
+  let msg;
+  if (!tested.length) msg = '先做几组题，这里就会画出你的能力图。每项至少答 5 题才开始分析。';
+  else if (hex) msg = '<b>六边形战士！</b>六项全部 85 分以上，没有短板。';
+  else {
+    const best = tested.reduce((a, b) => (b.score > a.score ? b : a));
+    const worst = tested.reduce((a, b) => (b.score < a.score ? b : a));
+    const spread = best.score - worst.score;
+    msg = `最强：<b>${best.k} ${best.score}</b>　最需要加强：<b>${worst.k} ${worst.score}</b><br>${spread < 10 ? '各项很均衡，整体往上推就行。' : spread > 25 ? `偏科比较明显，先补「${worst.k}」最划算。` : `「${worst.k}」稍微落后一点。`}`;
+    const untested = now.filter((a) => a.n < 5 && a.total);
+    if (untested.length) msg += `<br><small>还没怎么做过：${untested.map((a) => a.k).join('、')}</small>`;
+    if (prev) {
+      const d = now.map((a, i) => [a.k, a.score != null && prev[i] != null ? a.score - prev[i] : 0]).sort((a, b) => b[1] - a[1])[0];
+      if (d[1] > 0) msg += `<br><small>比一周前进步最多：${d[0]} +${d[1]}</small>`;
+    }
+    msg += `<button class="qrd-go" data-ax="${worst.k}">练「${worst.k}」15 题 ›</button>`;
+  }
+  return `<div class="qradar ${hex ? 'hex' : ''}"><div class="qrd-h"><b>能力分析</b><small>${lv} · 按每题最近一次的结果</small></div>
+    ${radarSvg(now, prev, hex)}
+    <div class="qrd-legend"><span><i class="now"></i>现在</span>${prev ? '<span><i class="prev"></i>一周前</span>' : ''}</div>
+    <div class="qrd-msg">${msg}</div>
+    <div class="qrd-rows">${now.map((a) => `<div class="${a.n ? '' : 'none'}"><b>${a.k}</b><span class="qbar"><i style="width:${a.score ?? 0}%"></i></span><em class="g-${grade(a.score)}">${grade(a.score)}</em><small>${a.known}/${a.n} 对 · 共 ${a.total} 题</small></div>`).join('')}</div></div>`;
+}
+
 const DAILY_N = 15;
 function buildRound(qs, p, lv) {
   const today = dayNum();
@@ -223,6 +294,7 @@ export async function renderHome(box, ctx) {
       <button class="primary" id="q-daily">${done ? '再练一组' : D ? '继续' : '开始'}</button>
       <div class="qd-sub">🎫 旅券 ×${M.tickets}<small>（开启「旅」的今日事件）</small>${bonus().shield ? `<span>🛡 断签保护 ${shieldLeft(M, today)}</span>` : ''}</div>
     </div>
+    ${radarCard(qs, p, ui.lv, M)}
     <div class="qtop">
       <div class="qsum">${bar(s)}</div>
       <div class="qacts">
@@ -235,6 +307,7 @@ export async function renderHome(box, ctx) {
     <div class="qlist">${body}</div>`;
 
   box.querySelectorAll('[data-lv]').forEach((b) => b.onclick = () => { ui.lv = b.dataset.lv; saveUi(); renderHome(box, ctx); });
+  box.querySelector('.qrd-go')?.addEventListener('click', (e) => start({ k: 'axis', v: e.target.dataset.ax }));
   box.querySelector('#q-daily').onclick = () => {
     if (done) return start({ k: 'review' });
     if (!D) { const r = buildRound(qs, p, ui.lv); M.daily = { day: today, lv: ui.lv, uids: r.list.map((q) => q.uid), i: 0, res: [] }; saveMeta(M); }
@@ -264,6 +337,11 @@ async function selectQuestions(sel) {
     case 'wrong': return { title: '错题本', list: shuffle(qs.filter((q) => isWrong(p, q.uid))) };
     case 'new': return { title: '没做过的', list: qs.filter((q) => !p[q.uid]).slice(0, 20) };
     case 'ids': return { title: '重做错题', list: qs.filter((q) => sel.ids.includes(q.uid)) };
+    case 'axis': {
+      const pool = qs.filter((q) => axisOf(q) === sel.v);
+      const wrongFirst = shuffle(pool.filter((q) => isWrong(p, q.uid))), fresh = shuffle(pool.filter((q) => !p[q.uid])), rest = shuffle(pool.filter((q) => p[q.uid] && !isWrong(p, q.uid)));
+      return { title: `补强 · ${sel.v}`, list: [...wrongFirst, ...fresh, ...rest].slice(0, 15) };
+    }
     case 'review': return { title: '加练一组', list: buildRound(await allQuestions(), p, sel.lv).list };
     case 'daily': {
       const D = meta().daily; const all = await allQuestions();

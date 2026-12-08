@@ -131,6 +131,7 @@ export const TITLES = {
   N3: { n: 'N3 卒業証書', d: 'N3 题库掌握 95%', r: 'SSR', b: { xp: 0.14 }, goal: ['lv:N3', 95], hint: '藤の徽章，满开之时' },
   N2: { n: 'N2 卒業証書', d: 'N2 题库掌握 95%', r: 'SSR', b: { xp: 0.16 }, goal: ['lv:N2', 95], hint: '海の徽章，满开之时' },
   N1: { n: 'N1 卒業証書', d: 'N1 题库掌握 95%', r: 'SSR', b: { xp: 0.2 }, goal: ['lv:N1', 95], hint: '金の徽章，满开之时' },
+  hexagon: { n: '六角形の戦士', d: '六边形战士：某个等级的六项能力都答过 20 题且全部 85 分以上', r: 'SSR', b: { xp: 0.12, combo: 2, luck: 0.06 }, goal: ['hex', 1], hint: '没有短板的人' },
   // ---- sets: collect every title listed to get the hidden one
   set_tabi: { n: '浅草の主', d: '集齐「旅」系列：踏上浅草、浅草紅団、奥の細道、十二階、四万六千日、たまや', r: 'SSR', b: { xp: 0.15, luck: 0.1 }, set: ['first_step', 'ura_all', 'oku_3', 'time_travel', 'hozuki', 'hanabi'], hint: '集齐「旅」系列' },
   set_luck: { n: '人間万事塞翁が馬', d: '集齐「运」系列：凶、大吉、三度落水', r: 'SSR', b: { luck: 0.2 }, set: ['kyo', 'daikichi', 'wrong3'], hint: '好运坏运，集齐了就是一回事' },

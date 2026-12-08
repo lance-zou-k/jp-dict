@@ -9,7 +9,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const B = new Builtin();
 const SETTINGS_KEY = 'jpdict.settings';
-const APP_VERSION = '2026-12-08 · 13';
+const APP_VERSION = '2026-12-08 · 14';
 const settings = Object.assign({ zhOpen: false, theme: 'auto' }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 const DATA_CACHE = 'jpdict-data-v1';
