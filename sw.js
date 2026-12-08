@@ -1,5 +1,7 @@
-// Offline support: app shell is served stale-while-revalidate, dictionary data cache-first.
-const SHELL = 'jpdict-shell-v3';
+// Offline support: app shell is network-first (falls back to cache offline), dictionary data cache-first.
+// Requests bypass the browser HTTP cache: GitHub Pages sets max-age=600, which would otherwise
+// let an old copy be stored as the "new" version.
+const SHELL = 'jpdict-shell-v4';
 const DATA = 'jpdict-data-v1';
 const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/builtin.js', 'js/kana.js', 'js/mdict.js', 'js/store.js', 'js/yomitan.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
@@ -7,8 +9,10 @@ const DATA_FILES = ['data/index.txt', 'data/heads.txt', 'data/meta.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
-    await (await caches.open(SHELL)).addAll(SHELL_FILES);
-    await (await caches.open(DATA)).addAll(DATA_FILES);
+    const fresh = (u) => new Request(u, { cache: 'reload' });
+    await (await caches.open(SHELL)).addAll(SHELL_FILES.map(fresh));
+    const data = await caches.open(DATA);
+    for (const u of DATA_FILES) if (!(await data.match(u))) await data.add(fresh(u));
     self.skipWaiting();
   })());
 });
@@ -36,8 +40,15 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith((async () => {
     const c = await caches.open(SHELL);
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => null);
-    return hit || (await net) || new Response('离线', { status: 503 });
+    try {
+      const r = await Promise.race([
+        fetch(e.request, { cache: 'no-cache' }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000)),
+      ]);
+      if (r.ok) c.put(e.request, r.clone());
+      return r;
+    } catch {
+      return (await c.match(e.request, { ignoreSearch: true })) || new Response('离线', { status: 503 });
+    }
   })());
 });
