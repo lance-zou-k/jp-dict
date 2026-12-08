@@ -1,9 +1,9 @@
 // Offline support: app shell is network-first (falls back to cache offline), dictionary data cache-first.
 // Requests bypass the browser HTTP cache: GitHub Pages sets max-age=600, which would otherwise
 // let an old copy be stored as the "new" version.
-const SHELL = 'jpdict-shell-v5';
+const SHELL = 'jpdict-shell-v6';
 const DATA = 'jpdict-data-v1';
-const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/builtin.js', 'js/kana.js', 'js/mdict.js', 'js/store.js', 'js/yomitan.js',
+const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/builtin.js', 'js/kana.js', 'js/mdict.js', 'js/store.js', 'js/yomitan.js', 'js/quiz.js', 'js/sync.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const DATA_FILES = ['data/index.txt', 'data/heads.txt', 'data/meta.json'];
 

@@ -123,3 +123,63 @@ nav button.on { color: var(--accent); font-weight: 600; }
 .seg button { flex: 1; border: 0 !important; border-radius: 0 !important; background: none !important; padding: 8px 4px !important; }
 .seg button.on { background: var(--accent) !important; color: #fff; }
 .dark .seg button.on { color: #111; }
+
+/* ---- practice ---- */
+.field { width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 15px; margin: 0 0 8px; }
+.seg.lv, .seg.mode { margin: 6px 12px 10px; }
+.qtop { margin: 0 12px; }
+.qsum { display: flex; align-items: center; gap: 8px; margin: 4px 2px 8px; }
+.qacts { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+.qacts button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 12px; }
+.qacts button.primary, .qnav .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.dark .qacts button.primary, .dark .qnav .primary { color: #111; }
+.qlist { margin: 0 12px 20px; }
+.qsec { background: var(--card); border-radius: 12px; margin: 10px 0; padding: 4px 0; }
+.dark .qsec { border: 1px solid var(--line); }
+.qsec-h { display: flex; align-items: center; gap: 8px; padding: 8px 14px; }
+.qsec-h b { font-size: 17px; }
+.qtype summary { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-top: 1px solid var(--line); cursor: pointer; list-style: none; }
+.qtype summary::-webkit-details-marker { display: none; }
+.qtype summary::before { content: '▸'; color: var(--muted); }
+.qtype[open] summary::before { content: '▾'; }
+.qtype summary small, .qrow small { color: var(--muted); font-size: 12px; }
+.qrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-top: 1px dashed var(--line); background: none; padding: 9px 14px 9px 30px; font-size: 16px; }
+.qrow.all { color: var(--accent); font-size: 14px; }
+.qrow.unit { background: var(--card); border: 0; border-radius: 10px; margin: 8px 0; padding: 12px 14px; }
+.dark .qrow.unit { border: 1px solid var(--line); }
+.qstat { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.qstat .good { color: #2e9d57; } .qstat .mid { color: #d08b00; } .qstat .bad { color: var(--danger); }
+.qbar { width: 46px; height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; flex: none; }
+.qbar i { display: block; height: 100%; background: var(--accent); }
+.qhead { display: flex; justify-content: space-between; padding: 12px 16px 6px; color: var(--muted); font-size: 14px; }
+.qprog { height: 4px; background: var(--line); margin: 0 16px; border-radius: 2px; overflow: hidden; }
+.qprog i { display: block; height: 100%; background: var(--accent); }
+.qcard { padding: 14px 16px; }
+.qmeta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.qtext { font-size: 21px; line-height: 1.8; margin-bottom: 16px; }
+.qtext u, .qfull u { text-decoration: none; border-bottom: 2px solid var(--accent); }
+.blank { color: var(--accent); }
+.qopts { display: grid; gap: 10px; }
+.qopt { text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 12px 14px; font-size: 19px; display: flex; gap: 12px; align-items: center; }
+.qopt b { color: var(--muted); font-weight: 400; font-size: 15px; }
+.qopt.right { border-color: #2e9d57; background: rgba(46,157,87,.14); }
+.qopt.wrong { border-color: var(--danger); background: rgba(179,38,30,.12); }
+.qopts.done .qopt:not(.right):not(.wrong) { opacity: .55; }
+.qexp { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.qres { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
+.qres.ok { color: #2e9d57; } .qres.ng { color: var(--danger); }
+.qfull { font-size: 18px; line-height: 1.8; }
+.qfull .fill { color: #2e9d57; font-weight: 600; }
+.qtr { color: var(--muted); margin-bottom: 8px; }
+.qpoint { font-weight: 600; color: var(--zh); margin: 8px 0 4px; }
+.qnote { font-size: 15px; border-left: 3px solid var(--line); padding: 1px 0 1px 10px; margin: 5px 0; }
+.qhint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.qnav { padding: 0 16px 20px; }
+.qnav button { width: 100%; border-radius: 12px; padding: 13px; font-size: 17px; border: 0; }
+.qdone { padding: 24px 16px; text-align: center; }
+.qscore { font-size: 44px; font-weight: 700; color: var(--accent); }
+.qwrong { text-align: left; font-size: 15px; border-bottom: 1px solid var(--line); padding: 8px 0; }
+.qdone .qacts { justify-content: center; margin-top: 16px; }
+nav button { font-size: 11px; }
+.qnav { position: sticky; bottom: calc(var(--navh) + env(safe-area-inset-bottom) + 8px); padding-top: 8px; }
+.qnav button { box-shadow: 0 4px 14px rgba(0,0,0,.25); }

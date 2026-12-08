@@ -1,12 +1,14 @@
 import { Builtin } from './builtin.js';
 import { norm, isRomaji, romaji2hira, deinflect } from './kana.js';
 import * as store from './store.js';
+import * as quiz from './quiz.js';
+import { getSync, saveSync, syncNow } from './sync.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const B = new Builtin();
 const SETTINGS_KEY = 'jpdict.settings';
-const APP_VERSION = '2026-12-08 · 4';
+const APP_VERSION = '2026-12-08 · 5';
 const settings = Object.assign({ zhOpen: false, theme: 'auto' }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 const DATA_CACHE = 'jpdict-data-v1';
@@ -52,7 +54,7 @@ window.addEventListener('popstate', (e) => render(e.state || { v: 'search', q: '
 
 function showView(v) {
   document.querySelectorAll('.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'entry' && b.dataset.v === 'search')));
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'entry' && b.dataset.v === 'search') || (v === 'practice' && b.dataset.v === 'quiz')));
   hideSelBtn();
 }
 
@@ -68,6 +70,8 @@ async function render(state) {
   } else if (state.v === 'history') { showView('history'); renderHistory(); }
   else if (state.v === 'words') { showView('words'); renderWords(); }
   else if (state.v === 'dicts') { showView('dicts'); renderDicts(); }
+  else if (state.v === 'quiz') { showView('quiz'); await quiz.renderHome($('#quiz-home'), { navigate }); }
+  else if (state.v === 'practice') { showView('practice'); await quiz.renderPractice($('#practice'), state, { navigate }); }
   window.scrollTo(0, state.scroll || 0);
 }
 
@@ -373,7 +377,7 @@ const selBtn = $('#selbtn');
 let selText = '';
 function hideSelBtn() { selBtn.hidden = true; }
 document.addEventListener('selectionchange', () => {
-  if (current.v !== 'entry') return hideSelBtn();
+  if (current.v !== 'entry' && current.v !== 'practice') return hideSelBtn();
   const s = (getSelection()?.toString() || '').trim();
   if (!s || s.length > 30 || s.includes('\n') || s === current.w) return hideSelBtn();
   selText = s;
@@ -465,6 +469,18 @@ async function renderDicts() {
     });
   });
 
+  const sc = getSync();
+  $('#sync-repo').value = sc.repo || '';
+  $('#sync-token').value = sc.token || '';
+  $('#sync-last').textContent = sc.last ? `上次同步：${new Date(sc.last).toLocaleString('zh-CN')}` : '';
+  const banks = quiz.loadBankMetas();
+  $('#bank-list').innerHTML = banks.map((b) => `<li><div class="dname">${esc(b.title)}</div>
+    <div class="dsub">题库 · ${b.count} 题</div><div class="dctl"><button data-bank="${esc(b.id)}" class="danger">删除</button></div></li>`).join('');
+  $('#bank-list').querySelectorAll('[data-bank]').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!confirm('删除这个题库？（做题记录会保留）')) return;
+    await quiz.deleteBank(btn.dataset.bank);
+    renderDicts();
+  }));
   $('#zh-open').checked = settings.zhOpen;
   document.querySelectorAll('#theme-seg button').forEach((b) => b.classList.toggle('on', b.dataset.t === settings.theme));
   $('#version').textContent = '版本 ' + APP_VERSION;
@@ -482,8 +498,17 @@ $('#import-file').addEventListener('change', async (e) => {
   if (!files.length) return;
   $('#import-btn').disabled = true;
   try {
-    const added = await store.importFiles(files, setStatus);
-    setStatus(`✓ 已导入：${added.map((m) => `${m.title}（${m.entries.toLocaleString()} 条）`).join('、')}`);
+    const done = [];
+    for (const f of [...files].filter((f) => /\.json$/i.test(f.name))) {
+      const bank = await quiz.importBank(await f.text(), { src: f.name });
+      done.push(`题库「${bank.title}」${bank.questions.length} 题`);
+    }
+    const rest = [...files].filter((f) => !/\.json$/i.test(f.name));
+    if (rest.length) {
+      const added = await store.importFiles(rest, setStatus);
+      done.push(...added.map((m) => `${m.title}（${m.entries.toLocaleString()} 条）`));
+    }
+    setStatus(`✓ 已导入：${done.join('、')}`);
   } catch (err) {
     console.error(err);
     setStatus('导入失败：' + err.message);
@@ -493,6 +518,27 @@ $('#import-file').addEventListener('change', async (e) => {
   renderDicts();
 });
 $('#import-btn').addEventListener('click', () => $('#import-file').click());
+$('#sync-btn').addEventListener('click', async () => {
+  const repo = $('#sync-repo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+  const token = $('#sync-token').value.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { $('#sync-status').textContent = '仓库格式应为「用户名/仓库名」'; return; }
+  if (!token) { $('#sync-status').textContent = '请填写密钥'; return; }
+  const cfg = getSync();
+  if (cfg.repo !== repo) cfg.files = {};
+  saveSync({ ...cfg, repo, token });
+  const btn = $('#sync-btn');
+  btn.disabled = true;
+  if (navigator.storage.persist) navigator.storage.persist();
+  try {
+    const rep = await syncNow((t) => { $('#sync-status').textContent = t; });
+    $('#sync-status').textContent = rep.length ? '✓ 已更新：' + rep.join('、') : '✓ 已经是最新的';
+  } catch (e) {
+    console.error(e);
+    $('#sync-status').textContent = '同步失败：' + e.message;
+  }
+  btn.disabled = false;
+  renderDicts();
+});
 function applyTheme() {
   const t = settings.theme;
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);

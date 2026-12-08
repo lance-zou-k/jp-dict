@@ -55,18 +55,32 @@
     <ul id="words-list" class="list"></ul>
   </section>
 
+  <section id="view-quiz" class="view" hidden><div id="quiz-home"></div></section>
+  <section id="view-practice" class="view" hidden><div id="practice"></div></section>
+
   <section id="view-dicts" class="view" hidden>
     <div class="pagehead"><h2>词典</h2></div>
 
     <div class="card">
+      <h3>从 GitHub 同步</h3>
+      <p class="muted">从你的私有仓库下载全部词典（dicts/）和题库（quiz/）。已经下载过、没有变化的文件会跳过。</p>
+      <input id="sync-repo" class="field" placeholder="用户名/仓库名，例如 lance-zou-k/jp-study-private" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <input id="sync-token" class="field" type="password" placeholder="GitHub 密钥（github_pat_…）" autocomplete="off">
+      <button id="sync-btn" class="primary">保存并同步</button>
+      <div id="sync-status" class="status"></div>
+      <div id="sync-last" class="muted"></div>
+    </div>
+
+    <div class="card">
       <h3>导入词典</h3>
-      <p class="muted">Yomitan 词典：直接选 .zip 文件，不用解压。<br>MDict 词典：同时选中 .mdx 和同名的 .mdd / .css（如果有）。<br>文件只保存在这台手机里。</p>
+      <p class="muted">Yomitan 词典：直接选 .zip 文件，不用解压。<br>MDict 词典：同时选中 .mdx 和同名的 .mdd / .css（如果有）。<br>题库：选 .json 文件。<br>文件只保存在这台手机里。</p>
       <button id="import-btn" class="primary">选择文件导入</button>
       <input id="import-file" type="file" multiple hidden>
       <div id="import-status" class="status"></div>
     </div>
 
     <ul id="dict-list" class="dicts"></ul>
+    <ul id="bank-list" class="dicts"></ul>
 
     <div class="card">
       <h3>内置：维基词典</h3>
@@ -93,6 +107,7 @@
 <nav>
   <button data-v="search" class="on"><span>🔍</span>查词</button>
   <button data-v="history"><span>🕘</span>历史</button>
+  <button data-v="quiz"><span>✏️</span>练习</button>
   <button data-v="words"><span>★</span>生词本</button>
   <button data-v="dicts"><span>📚</span>词典</button>
 </nav>
