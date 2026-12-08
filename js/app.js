@@ -260,15 +260,15 @@ async function renderEntry(w, id) {
     ${accents.length ? `<div class="accent" lang="ja">${accents.map(esc).join('　')}</div>` : ''}
     ${err ? `<div class="warn">${err}</div>` : ''}
     <section class="sec-ja">
-      ${jaB.map((r) => `<div class="src">ウィクショナリー${r.jFrom ? `（「${esc(r.jFrom)}」の項）` : ''}</div>${r.j.map((b) => blockHtml(b, false)).join('')}`).join('')}
       ${mJa.map((m, i) => `<div class="src">${esc(m.d.meta.title)}${m.via ? `（读音「${esc(m.via)}」）` : ''}</div><div class="mdx" data-m="ja${i}"></div>`).join('')}
+      ${jaB.map((r) => `<div class="src">ウィクショナリー${r.jFrom ? `（「${esc(r.jFrom)}」の項）` : ''}</div>${r.j.map((b) => blockHtml(b, false)).join('')}`).join('')}
       ${!jaB.length && !mJa.length ? '<div class="none">没有日文释义</div>' : ''}
     </section>
     <section class="sec-zh">
       <button class="zh-toggle">${settings.zhOpen ? '收起中文释义 ▾' : '显示中文释义 ▸'}<small>${zhCount ? zhCount + ' 个来源' : '无'}</small></button>
       <div class="zh-body" ${settings.zhOpen ? '' : 'hidden'}>
-        ${zhB.map((r) => `<div class="src">维基词典（中文）${r.zFrom ? `（「${esc(r.zFrom)}」条）` : ''}</div>${r.z.map((b) => blockHtml(b, true)).join('')}`).join('')}
         ${mZh.map((m, i) => `<div class="src">${esc(m.d.meta.title)}${m.via ? `（读音「${esc(m.via)}」）` : ''}</div><div class="mdx" data-m="zh${i}"></div>`).join('')}
+        ${zhB.map((r) => `<div class="src">维基词典（中文）${r.zFrom ? `（「${esc(r.zFrom)}」条）` : ''}</div>${r.z.map((b) => blockHtml(b, true)).join('')}`).join('')}
         ${!zhCount ? '<div class="none">没有中文释义</div>' : ''}
       </div>
     </section>`;
@@ -428,7 +428,7 @@ async function renderDicts() {
   const ul = $('#dict-list');
   ul.innerHTML = metas.length ? metas.map((m, i) => `<li data-id="${m.id}">
       <div class="dname">${esc(m.title)}</div>
-      <div class="dsub">${m.entries.toLocaleString()} 条 · ${(m.size / 1048576).toFixed(1)} MB${m.mdd.length ? ` · ${m.mdd.length} 个资源包` : ''}${m.css.length ? ` · ${m.css.length} 个 CSS` : ''}</div>
+      <div class="dsub">${m.type === 'yomitan' ? 'Yomitan · ' : 'MDict · '}${m.entries.toLocaleString()} 条 · ${(m.size / 1048576).toFixed(1)} MB${m.mdd.length ? ` · ${m.mdd.length} 个资源包` : ''}${m.css.length ? ` · ${m.css.length} 个 CSS` : ''}</div>
       <div class="dctl">
         <select data-a="lang"><option value="ja" ${m.lang !== 'zh' ? 'selected' : ''}>日文释义区</option><option value="zh" ${m.lang === 'zh' ? 'selected' : ''}>中文释义区（折叠）</option></select>
         <label><input type="checkbox" data-a="on" ${m.enabled ? 'checked' : ''}> 启用</label>
@@ -436,7 +436,7 @@ async function renderDicts() {
       <div class="dctl">
         <button data-a="up" ${i === 0 ? 'disabled' : ''}>上移</button>
         <button data-a="down" ${i === metas.length - 1 ? 'disabled' : ''}>下移</button>
-        <button data-a="res">添加 MDD/CSS</button>
+        ${m.type === 'yomitan' ? '' : '<button data-a="res">添加 MDD/CSS</button>'}
         <button data-a="del" class="danger">删除</button>
       </div></li>`).join('') : '<li class="empty">还没有导入词典。找到 MDX 文件后点上面的按钮导入。</li>';
 
@@ -452,7 +452,7 @@ async function renderDicts() {
       await store.deleteDict(id);
       renderDicts();
     });
-    li.querySelector('[data-a=res]').addEventListener('click', () => {
+    li.querySelector('[data-a=res]')?.addEventListener('click', () => {
       const f = document.createElement('input');
       f.type = 'file'; f.multiple = true;
       f.onchange = async () => {

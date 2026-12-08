@@ -1,6 +1,7 @@
 // User-imported MDict dictionaries, kept in the browser's private file system (OPFS).
 import { parseMdict, RecordReader } from './mdict.js';
 import { norm } from './kana.js';
+import { importYomitan, YomiDict } from './yomitan.js';
 
 const META_KEY = 'jpdict.dicts';
 
@@ -68,10 +69,29 @@ const base = (name) => name.replace(/\.(mdx|mdd|css)$/i, '').replace(/\.\d+$/, '
 export async function importFiles(files, onStatus) {
   files = Array.from(files);
   const mdxs = files.filter((f) => /\.mdx$/i.test(f.name));
-  if (!mdxs.length) throw new Error('请选择 .mdx 文件（可以同时选上同名的 .mdd 和 .css）');
+  const zips = files.filter((f) => /\.zip$/i.test(f.name));
+  if (!mdxs.length && !zips.length) throw new Error('请选择 .mdx 文件（MDict）或 .zip 文件（Yomitan）');
   if (navigator.storage.persist) navigator.storage.persist();
   const metas = loadMetas();
   const added = [];
+  for (const zip of zips) {
+    const id = 'y' + Date.now().toString(36);
+    const dir = await dictDir(id, true);
+    try {
+      onStatus(`打开 ${zip.name}（${(zip.size / 1048576).toFixed(1)} MB）…`);
+      const info = await importYomitan(zip, (name, data) => writeFile(dir, name, data), onStatus);
+      const meta = {
+        id, type: 'yomitan', title: info.title, file: zip.name, lang: guessLang(zip.name + ' ' + info.title),
+        entries: info.entries, mdd: [], css: [], yomiCss: info.css, enabled: true, size: zip.size,
+      };
+      metas.push(meta);
+      saveMetas(metas);
+      added.push(meta);
+    } catch (e) {
+      try { await (await root()).removeEntry(id, { recursive: true }); } catch { /* ignore */ }
+      throw e;
+    }
+  }
   for (const mdx of mdxs) {
     const id = 'd' + Date.now().toString(36);
     const dir = await dictDir(id, true);
@@ -134,6 +154,10 @@ export async function openDict(meta) {
   if (DictCache.has(meta.id)) return DictCache.get(meta.id);
   const p = (async () => {
     const dir = await dictDir(meta.id);
+    if (meta.type === 'yomitan') {
+      const yidx = JSON.parse(await (await readFile(dir, 'index.json')).text());
+      return new YomiDict(meta, yidx, (name) => readFile(dir, name));
+    }
     const idx = JSON.parse(await (await readFile(dir, 'index.json')).text());
     const reader = new RecordReader(await readFile(dir, 'main.mdx'), idx.rec);
     const mdds = [];

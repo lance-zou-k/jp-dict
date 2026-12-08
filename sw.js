@@ -1,7 +1,7 @@
 // Offline support: app shell is served stale-while-revalidate, dictionary data cache-first.
-const SHELL = 'jpdict-shell-v1';
+const SHELL = 'jpdict-shell-v2';
 const DATA = 'jpdict-data-v1';
-const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/builtin.js', 'js/kana.js', 'js/mdict.js', 'js/store.js',
+const SHELL_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/builtin.js', 'js/kana.js', 'js/mdict.js', 'js/store.js', 'js/yomitan.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const DATA_FILES = ['data/index.txt', 'data/heads.txt', 'data/meta.json'];
 
