@@ -91,17 +91,57 @@ export const RANKS = [
   [3000, '雪国', '川端康成：穿过长长的隧道，就是雪国'],
 ];
 
+// Titles. r: rarity N/R/SR/SSR. b: attribute bonus while it is the current title
+//   xp 知 (XP +%) · combo 勢 (extra XP per answer while on a 3+ streak) · luck 運 (chance of a ×3 "critical")
+//   hint 慧 (uses per practice round of "remove one wrong option") · shield 護 (missed days the streak survives, per week)
+// goal: [stat, target] shows a progress bar; set: the hidden title for collecting the whole set.
+export const ATTRS = { xp: ['知', (v) => `XP +${Math.round(v * 100)}%`], combo: ['勢', (v) => `连对时每题 +${v} XP`], luck: ['運', (v) => `${Math.round(v * 100)}% 会心 ×3`], hint: ['慧', (v) => `每组 ${v} 次消去错项`], shield: ['護', (v) => `每周断签保护 ${v} 天`] };
 export const TITLES = {
-  first_step: ['吾輩は旅人である', '第一次踏上浅草'],
-  kappa_friend: ['ゼロから始める妖怪使い', '和第一只妖怪成为朋友'],
-  kyo: ['凶を結ぶ者', '在浅草寺抽到「凶」并把它绑好'],
-  daikichi: ['大吉の人', '在浅草寺抽到大吉（17%）'],
-  ura_all: ['浅草紅団', '解锁浅草全部地点的「里」'],
-  oku_3: ['下町の奥の細道', '解锁3个「奥」'],
-  time_travel: ['十二階の幻を見た者', '穿越回明治的浅草'],
-  hozuki: ['四万六千日', '在酸浆市那天参拜'],
-  bunkasai: ['文化祭実行委員共', '完成文化祭的一天'],
-  hanabi: ['たまや〜', '和她一起看了隅田川的烟花'],
-  zukan5: ['妖怪図鑑の編纂者', '收集5只妖怪'],
-  perfect10: ['一発合格', '连续答对10题'],
+  // ---- 旅 (story / exploration)
+  first_step: { n: '吾輩は旅人である', d: '第一次踏上浅草', r: 'N', b: { xp: 0.03 }, hint: '一切从踏上浅草开始' },
+  kappa_friend: { n: 'ゼロから始める妖怪使い', d: '和第一只妖怪成为朋友', r: 'R', b: { luck: 0.04 }, hint: '序章里有个盘子干了的家伙' },
+  kyo: { n: '凶を結ぶ者', d: '在浅草寺抽到「凶」并把它绑好', r: 'R', b: { shield: 1 }, hint: '坏运气也可以留在寺里' },
+  daikichi: { n: '大吉の人', d: '在浅草寺抽到大吉（17%）', r: 'SR', b: { luck: 0.1 }, hint: '浅草寺的签，100 支里只有 17 支' },
+  ura_all: { n: '浅草紅団', d: '解锁浅草全部地点的「里」', r: 'SR', b: { xp: 0.1 }, goal: ['ura', 11], hint: '每个地点都藏着「里」' },
+  oku_3: { n: '下町の奥の細道', d: '解锁3个「奥」', r: 'R', b: { hint: 1 }, goal: ['oku', 3], hint: '比「里」更深的地方' },
+  time_travel: { n: '十二階の幻を見た者', d: '穿越回明治的浅草', r: 'SR', b: { combo: 2 }, hint: '年末的市集上，时间有点不对劲' },
+  hozuki: { n: '四万六千日', d: '在酸浆市那天参拜', r: 'SR', b: { luck: 0.08 }, hint: '七月某天参拜一次，抵四万六千天' },
+  bunkasai: { n: '文化祭実行委員共', d: '完成文化祭的一天', r: 'R', b: { combo: 1 }, hint: '十一月，学校里有妖怪屋' },
+  hanabi: { n: 'たまや〜', d: '和她一起看了隅田川的烟花', r: 'SSR', b: { luck: 0.15 }, hint: '夏夜的约定' },
+  zukan5: { n: '妖怪図鑑の編纂者', d: '收集5只妖怪', r: 'SR', b: { hint: 2 }, goal: ['yokai', 5], hint: '和妖怪们交朋友' },
+  perfect10: { n: '一発合格', d: '在旅途中连续答对10题', r: 'R', b: { combo: 2 }, goal: ['gbest', 10], hint: '一口气，不许错' },
+  // ---- 修行 (practice)
+  daily1: { n: 'はじめの一歩', d: '完成第一次每日一练', r: 'N', b: { xp: 0.05 }, goal: ['daily', 1], hint: '练习页最上面那张卡片' },
+  streak4: { n: '三日坊主を超えた者', d: '连续打卡 4 天', r: 'R', b: { xp: 0.08 }, goal: ['streak', 4], hint: '三天打鱼……第四天呢？' },
+  streak7: { n: '七日目の朝', d: '连续打卡 7 天', r: 'R', b: { shield: 1 }, goal: ['streak', 7], hint: '坚持一整周' },
+  streak30: { n: '継続は力なり', d: '连续打卡 30 天', r: 'SSR', b: { xp: 0.2 }, goal: ['streak', 30], hint: '坚持就是力量' },
+  streak100: { n: '百日紅', d: '连续打卡 100 天（さるすべり：能开一百天的花）', r: 'SSR', b: { luck: 0.12, combo: 2 }, goal: ['streak', 100], hint: '一种能开一百天的花' },
+  night: { n: '夜の図書館', d: '在深夜 0–4 点答了 30 题', r: 'R', b: { hint: 1 }, goal: ['night', 30], hint: '夜深人静的时候……' },
+  c100: { n: '百問斬り', d: '在练习里累计答对 100 题', r: 'R', b: { combo: 1 }, goal: ['correct', 100], hint: '一题一题砍过去' },
+  c500: { n: '五百羅漢', d: '在练习里累计答对 500 题', r: 'SR', b: { xp: 0.12 }, goal: ['correct', 500], hint: '五百' },
+  c1000: { n: '千本鳥居', d: '在练习里累计答对 1000 题', r: 'SSR', b: { xp: 0.15, luck: 0.05 }, goal: ['correct', 1000], hint: '穿过一千座鸟居' },
+  combo20: { n: '怒涛の二十連撃', d: '练习中连续答对 20 题', r: 'SR', b: { combo: 3 }, goal: ['combo', 20], hint: '一口气二十题' },
+  moji: { n: '漢字の鬼', d: '「文字」答过 100 题且正确率 90%', r: 'SR', b: { hint: 1, xp: 0.05 }, goal: ['acc:文字', 100], hint: '读音和书写都不在话下' },
+  goi: { n: '言葉の錬金術師', d: '「語彙」答过 100 题且正确率 90%', r: 'SR', b: { luck: 0.08 }, goal: ['acc:語彙', 100], hint: '词汇的魔法' },
+  bunpo: { n: 'てにをはの番人', d: '「文法」答过 100 题且正确率 90%', r: 'SR', b: { combo: 2 }, goal: ['acc:文法', 100], hint: '助词的守门人' },
+  korobi: { n: '七転び八起き', d: '把 20 道错题练到掌握', r: 'R', b: { shield: 1 }, goal: ['mastered', 20], hint: '跌倒了就再站起来' },
+  wrong3: { n: '同じ川に三度落ちる', d: '同一题错了 3 次（河童也常落水）', r: 'N', b: { luck: 0.05 }, goal: ['wrong3', 1], hint: '失败也是一种收集' },
+  N5: { n: 'N5 卒業証書', d: 'N5 题库掌握 95%', r: 'SSR', b: { xp: 0.1 }, goal: ['lv:N5', 95], hint: '桜の徽章，满开之时' },
+  N4: { n: 'N4 卒業証書', d: 'N4 题库掌握 95%', r: 'SSR', b: { xp: 0.12 }, goal: ['lv:N4', 95], hint: '若葉の徽章，满开之时' },
+  N3: { n: 'N3 卒業証書', d: 'N3 题库掌握 95%', r: 'SSR', b: { xp: 0.14 }, goal: ['lv:N3', 95], hint: '藤の徽章，满开之时' },
+  N2: { n: 'N2 卒業証書', d: 'N2 题库掌握 95%', r: 'SSR', b: { xp: 0.16 }, goal: ['lv:N2', 95], hint: '海の徽章，满开之时' },
+  N1: { n: 'N1 卒業証書', d: 'N1 题库掌握 95%', r: 'SSR', b: { xp: 0.2 }, goal: ['lv:N1', 95], hint: '金の徽章，满开之时' },
+  // ---- sets: collect every title listed to get the hidden one
+  set_tabi: { n: '浅草の主', d: '集齐「旅」系列：踏上浅草、浅草紅団、奥の細道、十二階、四万六千日、たまや', r: 'SSR', b: { xp: 0.15, luck: 0.1 }, set: ['first_step', 'ura_all', 'oku_3', 'time_travel', 'hozuki', 'hanabi'], hint: '集齐「旅」系列' },
+  set_luck: { n: '人間万事塞翁が馬', d: '集齐「运」系列：凶、大吉、三度落水', r: 'SSR', b: { luck: 0.2 }, set: ['kyo', 'daikichi', 'wrong3'], hint: '好运坏运，集齐了就是一回事' },
+  set_gaku: { n: '学問の神様', d: '集齐「学」系列：漢字の鬼、錬金術師、てにをは、継続は力なり', r: 'SSR', b: { xp: 0.2, combo: 2, hint: 1 }, set: ['moji', 'goi', 'bunpo', 'streak30'], hint: '集齐「学」系列' },
 };
+// Level badges: each level has its own colour and motif; effects grow with mastery.
+export const LEVELS = {
+  N5: { c: '#ff8fb3', c2: '#ffd1e0', m: '🌸', name: '桜' },
+  N4: { c: '#5fd38a', c2: '#c8f5d6', m: '🍃', name: '若葉' },
+  N3: { c: '#a98bff', c2: '#e0d5ff', m: '💜', name: '藤' },
+  N2: { c: '#4cc3ff', c2: '#c9efff', m: '🌊', name: '海' },
+  N1: { c: '#ffc53d', c2: '#fff0c2', m: '✨', name: '金' },
+};
+export const TIERS = [0, 10, 25, 50, 75, 95]; // mastery % for tier 1..5

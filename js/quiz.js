@@ -2,6 +2,10 @@
 const BANKS_KEY = 'jpdict.quizbanks';
 const PROG_KEY = 'jpdict.quizprog';
 const UI_KEY = 'jpdict.quizui';
+const META_KEY = 'jpdict.meta';
+import { onAnswer, onDaily, afterPractice, bonus, badgeHtml, sfx, LV_ORDER } from './game.js';
+import { TIERS } from '../game/data/world.js';
+const TIER_FX = ['未点亮', '点亮', '渐变光晕', '彩虹光环', '飘落的花', '满开・王冠与流光'];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const getJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -50,16 +54,95 @@ export async function allQuestions() {
   return qs;
 }
 
-// ---- progress: uid -> [attempts, correct, lastResult(1/0), lastTime]
+// ---- study day: starts at 4:00, so practice after midnight still counts for the evening before
+export function dayNum(t = Date.now()) {
+  const d = new Date(t - 4 * 3600e3);
+  return Math.floor((d.getTime() - d.getTimezoneOffset() * 60e3) / 86400e3);
+}
+// ---- progress: uid -> [attempts, correct, lastResult(1/0), lastTime, box, dueDay]
+// Spaced review: a miss puts the question in box 0 (back tomorrow); each later hit moves it up a box
+// and pushes it further out (3, 7, 14, 30 days). Box 2 = mastered (leaves the 错题本); box 5 = done.
+const INTERVAL = [1, 3, 7, 14, 30];
 const prog = () => getJSON(PROG_KEY, {});
+const inSrs = (r) => r && r[4] != null;
 export function record(uid, ok) {
   const p = prog();
   const r = p[uid] || [0, 0, 0, 0];
+  if (!inSrs(r) && r[0] > 0 && r[2] === 0) r[4] = 0; // missed before spaced review existed
   r[0]++; if (ok) r[1]++; r[2] = ok ? 1 : 0; r[3] = Date.now();
+  const today = dayNum();
+  if (!ok) { r[4] = 0; r[5] = today + 1; } else if (inSrs(r)) { r[4] = Math.min(5, r[4] + 1); r[5] = r[4] < 5 ? today + INTERVAL[r[4]] : null; }
   p[uid] = r;
   setJSON(PROG_KEY, p);
 }
-const isWrong = (p, uid) => p[uid] && p[uid][2] === 0;
+const isWrong = (p, uid) => { const r = p[uid]; return !!r && (inSrs(r) ? r[4] < 2 : r[2] === 0); };
+const isDue = (r, today) => !!r && (inSrs(r) ? r[4] < 5 && r[5] != null && r[5] <= today : r[2] === 0);
+const isKnown = (r) => !!r && r[2] === 1 && !(inSrs(r) && r[4] < 2);
+export function levelMastery(qs, p = prog()) {
+  const m = {};
+  for (const q of qs) { const x = (m[q.lv] ||= [0, 0]); x[1]++; if (isKnown(p[q.uid])) x[0]++; }
+  for (const k in m) m[k] = Math.floor((m[k][0] / m[k][1]) * 100);
+  return m;
+}
+
+// ---- meta: daily round, streak, counters (kept apart from the game save so a game reset keeps them)
+export function meta() {
+  const M = Object.assign({ streak: { n: 0, best: 0, last: null }, shieldUsed: [], daily: null, dailyCount: 0, correct: 0, night: 0, combo: 0, tickets: 1 }, getJSON(META_KEY, {}));
+  return M;
+}
+const saveMeta = (M) => setJSON(META_KEY, M);
+function shieldLeft(M, today) {
+  return Math.max(0, (bonus().shield || 0) - M.shieldUsed.filter((d) => d > today - 7).length);
+}
+/** Current streak as shown today (0 if it has already lapsed). */
+export function streakNow(M = meta()) {
+  const { n, last } = M.streak;
+  if (last == null) return 0;
+  const gap = dayNum() - last;
+  return gap <= 1 || gap - 1 <= shieldLeft(M, dayNum()) ? n : 0;
+}
+export const tickets = () => meta().tickets;
+export function useTicket() { const M = meta(); if (M.tickets <= 0) return false; M.tickets--; saveMeta(M); return true; }
+export function dailyDoneToday(M = meta()) { return M.streak.last === dayNum(); }
+function finishDaily() {
+  const M = meta();
+  const today = dayNum();
+  if (M.streak.last === today) return null;
+  const gap = M.streak.last == null ? 99 : today - M.streak.last;
+  let shielded = 0;
+  if (gap === 1) M.streak.n++;
+  else if (gap - 1 <= shieldLeft(M, today)) { shielded = gap - 1; for (let k = 0; k < shielded; k++) M.shieldUsed.push(today); M.streak.n++; }
+  else M.streak.n = 1;
+  M.streak.best = Math.max(M.streak.best, M.streak.n);
+  M.streak.last = today;
+  M.dailyCount++; M.tickets++;
+  M.shieldUsed = M.shieldUsed.filter((d) => d > today - 7);
+  saveMeta(M);
+  return { streak: M.streak.n, shielded, xp: onDaily() };
+}
+/** Numbers the practice titles are measured by. */
+export async function practiceStats() {
+  const qs = await allQuestions(); const p = prog(); const M = meta();
+  const acc = {}; let mastered = 0, wrong3 = 0;
+  for (const q of qs) {
+    const r = p[q.uid]; if (!r) continue;
+    const a = (acc[q.sec] ||= [0, 0]); a[0] += r[0]; a[1] += r[1];
+    if (inSrs(r) && r[4] >= 2) mastered++;
+    if (r[0] - r[1] >= 3) wrong3 = 1;
+  }
+  return { streak: Math.max(M.streak.best, 0), daily: M.dailyCount, night: M.night, correct: M.correct, combo: M.combo, mastered, wrong3, acc, lv: levelMastery(qs, p) };
+}
+const DAILY_N = 15;
+function buildRound(qs, p, lv) {
+  const today = dayNum();
+  const pool = qs.filter((q) => q.lv === lv);
+  const due = pool.filter((q) => isDue(p[q.uid], today)).sort((a, b) => (p[a.uid][5] ?? 0) - (p[b.uid][5] ?? 0)).slice(0, 8);
+  const fresh = shuffle(pool.filter((q) => !p[q.uid]));
+  const rest = pool.filter((q) => p[q.uid] && !due.includes(q)).sort((a, b) => (p[a.uid][1] / p[a.uid][0]) - (p[b.uid][1] / p[b.uid][0]));
+  const list = [...due];
+  for (const q of [...fresh, ...rest]) { if (list.length >= DAILY_N) break; list.push(q); }
+  return { list: shuffle(list), due: due.length };
+}
 
 function stats(list, p) {
   let done = 0, ok = 0;
@@ -102,6 +185,14 @@ export async function renderHome(box, ctx) {
   const lvq = qs.filter((q) => q.lv === ui.lv);
   const wrong = lvq.filter((q) => isWrong(p, q.uid));
   const s = stats(lvq, p);
+  const M = meta();
+  const mast = levelMastery(qs, p);
+  const today = dayNum();
+  const dueN = lvq.filter((q) => isDue(p[q.uid], today)).length;
+  const D = M.daily && M.daily.day === today ? M.daily : null;
+  const done = dailyDoneToday(M);
+  const streak = streakNow(M);
+  const tier = TIER_FX.findLastIndex((_, k) => (mast[ui.lv] || 0) >= TIERS[k]);
 
   let body = '';
   if (ui.mode === 'point') {
@@ -124,7 +215,14 @@ export async function renderHome(box, ctx) {
   }
 
   box.innerHTML = `<div class="pagehead"><h2>练习</h2></div>
-    <div class="seg lv">${levels.map((l) => `<button data-lv="${l}" class="${l === ui.lv ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="qlvs">${LV_ORDER.map((l) => `<button class="qlv ${l === ui.lv ? 'on' : ''}" ${levels.includes(l) ? `data-lv="${l}"` : 'disabled'}>${badgeHtml(l, mast[l] || 0, !levels.includes(l))}<small>${levels.includes(l) ? `${mast[l] || 0}%` : '未开放'}</small></button>`).join('')}</div>
+    <div class="qlvnext">${ui.lv} 掌握 ${mast[ui.lv] || 0}%${tier < 5 ? `　·　${TIERS[tier + 1]}% 解锁「${TIER_FX[tier + 1]}」` : '　·　满开 🎉'}</div>
+    <div class="qdaily ${done ? 'done' : ''}">
+      <div class="qd-main"><b>每日一练</b><small>${done ? '今天已完成 ✓' : D ? `进行中 ${D.i}/${D.uids.length}` : `复习 ${Math.min(dueN, 8)} · 新题 ${DAILY_N - Math.min(dueN, 8)}`}</small></div>
+      <div class="qd-streak ${streak ? 'on' : ''}"><b>🔥${streak}</b><small>连续天数</small></div>
+      <button class="primary" id="q-daily">${done ? '再练一组' : D ? '继续' : '开始'}</button>
+      <div class="qd-sub">🎫 旅券 ×${M.tickets}<small>（开启「旅」的今日事件）</small>${bonus().shield ? `<span>🛡 断签保护 ${shieldLeft(M, today)}</span>` : ''}</div>
+    </div>
     <div class="qtop">
       <div class="qsum">${bar(s)}</div>
       <div class="qacts">
@@ -137,6 +235,11 @@ export async function renderHome(box, ctx) {
     <div class="qlist">${body}</div>`;
 
   box.querySelectorAll('[data-lv]').forEach((b) => b.onclick = () => { ui.lv = b.dataset.lv; saveUi(); renderHome(box, ctx); });
+  box.querySelector('#q-daily').onclick = () => {
+    if (done) return start({ k: 'review' });
+    if (!D) { const r = buildRound(qs, p, ui.lv); M.daily = { day: today, lv: ui.lv, uids: r.list.map((q) => q.uid), i: 0, res: [] }; saveMeta(M); }
+    start({ k: 'daily' });
+  };
   box.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => { ui.mode = b.dataset.m; saveUi(); renderHome(box, ctx); });
   const start = (sel) => ctx.navigate({ v: 'practice', sid: 's' + Date.now(), sel: { lv: ui.lv, ...sel } });
   box.querySelector('#q-rand').onclick = () => start({ k: 'random' });
@@ -161,6 +264,12 @@ async function selectQuestions(sel) {
     case 'wrong': return { title: '错题本', list: shuffle(qs.filter((q) => isWrong(p, q.uid))) };
     case 'new': return { title: '没做过的', list: qs.filter((q) => !p[q.uid]).slice(0, 20) };
     case 'ids': return { title: '重做错题', list: qs.filter((q) => sel.ids.includes(q.uid)) };
+    case 'review': return { title: '加练一组', list: buildRound(await allQuestions(), p, sel.lv).list };
+    case 'daily': {
+      const D = meta().daily; const all = await allQuestions();
+      const by = Object.fromEntries(all.map((q) => [q.uid, q]));
+      return { title: '每日一练', daily: true, list: (D?.uids || []).map((u) => by[u]).filter(Boolean), i: D?.i || 0, results: (D?.res || []).map(([u, ok]) => ({ q: by[u], ok })).filter((r) => r.q) };
+    }
     default: return { title: '随机 20 题', list: shuffle(qs.slice()).slice(0, 20) };
   }
 }
@@ -177,25 +286,37 @@ const sessions = new Map(); // sid -> {title, list, i, results, answered}
 export async function renderPractice(box, state, ctx) {
   let S = sessions.get(state.sid);
   if (!S) {
-    S = { ...(await selectQuestions(state.sel)), i: 0, results: [], answered: {} };
+    S = { i: 0, results: [], ...(await selectQuestions(state.sel)), answered: {}, combo: 0, best: 0, xp: 0, hints: bonus().hint || 0, gone: {} };
     sessions.set(state.sid, S);
   }
+  const persist = () => { if (!S.daily) return; const M = meta(); if (M.daily) { M.daily.i = S.i; M.daily.res = S.results.map((r) => [r.q.uid, r.ok ? 1 : 0]); saveMeta(M); } };
   const { title, list } = S;
   if (!list.length) { box.innerHTML = '<div class="pagehead"><h2>没有题目</h2></div>'; return; }
   const show = () => {
     const i = S.i;
     const q = list[i];
-    box.innerHTML = `<div class="qhead"><span>${esc(title)}</span><span>${i + 1} / ${list.length}</span></div>
+    box.innerHTML = `<div class="qhead"><span>${esc(title)}</span><span class="qcombo ${S.combo >= 2 ? 'on' : ''}">${S.combo >= 2 ? `🔥 ${S.combo} 連続` : ''}</span><span>${i + 1} / ${list.length}</span></div>
       <div class="qprog"><i style="width:${(i / list.length) * 100}%"></i></div>
       <div class="qcard">
         <div class="qmeta">${esc(q.lv)} · ${esc(q.sec)} · ${esc(q.type)} · ${esc(q.unit)} 第${q.n}题</div>
         ${q.ctx ? `<div class="qctx" lang="ja">${qHtml(q.ctx)}</div>` : ''}
         <div class="qtext" lang="ja">${qHtml(q.q)}</div>
         <div class="qopts">${q.o.map((o, k) => `<button class="qopt" data-k="${k + 1}" lang="ja"><b>${k + 1}</b><span>${optHtml(o)}</span></button>`).join('')}</div>
+        ${S.hints > 0 && q.o.length > 2 ? `<button class="qhintbtn">💡 消去一个错项 <small>还剩 ${S.hints}</small></button>` : ''}
         <div class="qexp" hidden></div>
       </div>
       <div class="qnav" hidden><button class="primary" id="qnext">${i + 1 < list.length ? '下一题 ›' : '看结果'}</button></div>`;
     box.querySelectorAll('.qopt').forEach((b) => b.onclick = () => answer(+b.dataset.k));
+    const hb = box.querySelector('.qhintbtn');
+    const hide = (k) => { const b = box.querySelector(`.qopt[data-k="${k}"]`); b.classList.add('gone'); b.disabled = true; };
+    (S.gone[i] || []).forEach(hide);
+    if (hb) hb.onclick = () => {
+      const left = q.o.map((_, k) => k + 1).filter((k) => k !== q.a && !(S.gone[i] || []).includes(k));
+      if (left.length <= 1 || S.hints <= 0) return;
+      const k = left[Math.floor(Math.random() * left.length)];
+      (S.gone[i] ||= []).push(k); S.hints--; hide(k); sfx('tap');
+      hb.innerHTML = S.hints > 0 ? `💡 消去一个错项 <small>还剩 ${S.hints}</small>` : '💡 用完了'; if (!S.hints) hb.disabled = true;
+    };
     if (S.answered[i]) answer(S.answered[i], true);
   };
   const answer = (k, replay = false) => {
@@ -203,11 +324,24 @@ export async function renderPractice(box, state, ctx) {
     const q = list[i];
     if (box.querySelector('.qopts').classList.contains('done')) return;
     const ok = k === q.a;
+    let gain = null;
     if (!replay) {
       record(q.uid, ok);
       S.results.push({ q, ok });
       S.answered[i] = k;
+      S.combo = ok ? S.combo + 1 : 0; S.best = Math.max(S.best, S.combo);
+      const M = meta();
+      if (ok) M.correct++;
+      M.combo = Math.max(M.combo, S.combo);
+      const h = new Date().getHours(); if (h < 4) M.night++;
+      saveMeta(M);
+      gain = onAnswer(ok, S.combo); S.xp += gain.xp;
+      sfx(ok ? 'ok' : 'ng');
+      persist();
+      afterPractice();
+      const c = box.querySelector('.qcombo'); c.className = 'qcombo' + (S.combo >= 2 ? ' on pop' : ''); c.textContent = S.combo >= 2 ? `🔥 ${S.combo} 連続` : '';
     }
+    box.querySelector('.qhintbtn')?.remove();
     box.querySelector('.qopts').classList.add('done');
     box.querySelectorAll('.qopt').forEach((b) => {
       const n = +b.dataset.k;
@@ -215,7 +349,7 @@ export async function renderPractice(box, state, ctx) {
       else if (n === k) b.classList.add('wrong');
     });
     const exp = box.querySelector('.qexp');
-    exp.innerHTML = `<div class="qres ${ok ? 'ok' : 'ng'}">${ok ? '✓ 正确' : `✗ 正确答案是 ${q.a}`}</div>
+    exp.innerHTML = `<div class="qres ${ok ? 'ok' : 'ng'}">${ok ? '✓ 正确' : `✗ 正确答案是 ${q.a}`}${gain && gain.xp ? `<span class="qgain ${gain.crit ? 'crit' : ''}">${gain.crit ? '会心！' : ''}+${gain.xp} XP</span>` : ''}</div>
       <div class="qfull" lang="ja">${qHtml(q.q).replace(/<span class="blank">（　　　）<\/span>/, `<span class="fill">${optHtml(q.o[q.a - 1])}</span>`)}</div>
       ${q.tr ? `<div class="qtr" lang="zh-CN">${esc(q.tr)}</div>` : ''}
       <div class="qpoint">${q.tags && q.tags.length ? `考查词：<span lang="ja">${esc(q.point)}</span>　<small>${q.tags.map(esc).join('・')}</small>` : `考点：<span lang="ja">${esc(q.point)}</span>`}</div>
@@ -223,15 +357,22 @@ export async function renderPractice(box, state, ctx) {
       <div class="qhint">长按选中任意词可以查词典</div>`;
     exp.hidden = false;
     box.querySelector('.qnav').hidden = false;
-    box.querySelector('#qnext').onclick = () => { S.i++; window.scrollTo(0, 0); if (S.i < list.length) show(); else done(); };
+    box.querySelector('#qnext').onclick = () => { S.i++; persist(); window.scrollTo(0, 0); if (S.i < list.length) show(); else done(); };
   };
   const done = () => {
     const results = S.results;
     const ok = results.filter((r) => r.ok).length;
     const wrongIds = results.filter((r) => !r.ok).map((r) => r.q.uid);
+    if (S.daily && !S.finished) { S.finished = finishDaily() || {}; if (S.finished.xp) S.xp += S.finished.xp; afterPractice(); if (S.finished.streak) sfx('unlock'); }
+    const F = S.finished;
+    const weak = groupBy(results.filter((r) => !r.ok), (r) => r.q.tags?.[0] || r.q.point);
+    const worst = [...weak].sort((a, b) => b[1].length - a[1].length)[0];
     box.innerHTML = `<div class="qdone">
+      ${F && F.streak ? `<div class="qstreak"><b>🔥 ${F.streak}</b><span>天连续打卡${F.shielded ? `（🛡 保护了 ${F.shielded} 天）` : ''}</span><small>🎫 获得旅券 ×1 · 去「旅」开启今日事件</small></div>` : ''}
       <div class="qscore">${ok} / ${results.length}</div>
       <div class="muted">${title}</div>
+      <div class="qsumrow"><div><b>+${S.xp}</b><span>XP</span></div><div><b>${S.best}</b><span>最长连对</span></div><div><b>${results.length ? Math.round((ok / results.length) * 100) : 0}%</b><span>正确率</span></div></div>
+      ${worst ? `<div class="qworst">这组最常错：<span lang="ja">${esc(worst[0])}</span>（${worst[1].length} 题）</div>` : ''}
       ${results.filter((r) => !r.ok).map((r) => `<div class="qwrong" lang="ja">${esc(r.q.lv)}-${r.q.n}　${qHtml(r.q.q)} → <b>${optHtml(r.q.o[r.q.a - 1])}</b></div>`).join('')}
       <div class="qacts">
         ${wrongIds.length ? '<button class="primary" id="qredo">重做错题</button>' : ''}

@@ -1,9 +1,9 @@
 // 旅 (game): explore real places, live a day in Japan, befriend yokai.
 import { AREA, SPOTS, OMIKUJI } from '../game/data/asakusa.js';
-import { CHARS, YOKAI, DAYS, RANKS, TITLES } from '../game/data/world.js';
+import { CHARS, YOKAI, DAYS, RANKS, TITLES, ATTRS, LEVELS, TIERS } from '../game/data/world.js';
 import { STORY } from '../game/data/story.js';
 import { MAP } from '../game/data/asakusa-map.js';
-import { allQuestions, record as recordBank, qHtml } from './quiz.js';
+import { allQuestions, record as recordBank, qHtml, practiceStats, tickets, useTicket } from './quiz.js';
 
 const KEY = 'jpdict.game';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -48,7 +48,7 @@ const img = (spec) => {
 
 // ---------------- sound (synthesized, no files) ----------------
 let AC = null;
-function sfx(kind) {
+export function sfx(kind) {
   if (!G.set.sound) return;
   try {
     AC ||= new (window.AudioContext || window.webkitAudioContext)();
@@ -78,23 +78,96 @@ function toast(html, cls = '') {
   el.className = 'g-toast show ' + cls; el.innerHTML = html;
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2600);
 }
+// ---- attributes: the current title's bonus, plus 知+1% for every title owned
+export function bonus() {
+  const b = { xp: Object.keys(G.titles).filter((id) => TITLES[id]).length * 0.01, combo: 0, luck: 0, hint: 0, shield: 0 };
+  const t = G.cur && TITLES[G.cur];
+  if (t) for (const [k, v] of Object.entries(t.b || {})) b[k] += v;
+  return b;
+}
+const bonusChips = (b) => Object.entries(b || {}).filter(([, v]) => v).map(([k, v]) => `<span class="g-attr a-${k}"><b>${ATTRS[k][0]}</b>${esc(ATTRS[k][1](v))}</span>`).join('');
 function addXp(n) {
   const before = rank().r;
+  n = Math.round(n * (1 + bonus().xp));
   G.xp += n;
   const after = rank().r;
-  if (after !== before) setTimeout(() => { sfx('unlock'); toast(`<b>称号升级</b><br><span lang="ja">「${esc(after[1])}」</span><br><small>${esc(after[2])}</small>`, 'big'); }, 900);
+  if (after !== before) setTimeout(() => { sfx('unlock'); toast(`<b>等级提升</b><br><span lang="ja">「${esc(after[1])}」</span><br><small>${esc(after[2])}</small>`, 'big'); }, 900);
+  return n;
 }
+/** XP for a correct answer: combo bonus on a 3+ streak, and a lucky ×3 "critical". */
+function answerXp(base, combo) {
+  const b = bonus();
+  let n = base + (combo >= 3 ? b.combo : 0);
+  const crit = Math.random() < b.luck;
+  if (crit) n *= 3;
+  return { xp: addXp(n), crit };
+}
+export function onAnswer(ok, combo) {
+  if (!ok) return { xp: 0, crit: false };
+  const r = answerXp(3, combo); save(); return r;
+}
+export function onDaily() { const n = addXp(50); save(); return n; }
+
+let titleQ = [];
 function giveTitle(id) {
   if (G.titles[id] || !TITLES[id]) return;
   G.titles[id] = Date.now();
   if (!G.cur) G.cur = id;
-  setTimeout(() => { sfx('unlock'); toast(`<b>获得称号</b><br><span lang="ja">「${esc(TITLES[id][0])}」</span><br><small>${esc(TITLES[id][1])}</small>`, 'big'); }, 400);
+  save();
+  titleQ.push(id);
+  if (titleQ.length === 1) setTimeout(showTitleQ, 500);
 }
-function checkMeta() {
-  const s = Object.values(G.spots);
-  if (SPOTS.every((x) => (G.spots[x.id]?.layer || 0) >= 2)) giveTitle('ura_all');
-  if (s.filter((x) => x.layer >= 3).length >= 3) giveTitle('oku_3');
-  if (Object.keys(G.yokai).length >= 5) giveTitle('zukan5');
+function showTitleQ() {
+  const id = titleQ[0]; if (!id) return;
+  const t = TITLES[id];
+  sfx('unlock');
+  toast(`<div class="g-tcard r-${t.r}"><i>${t.r}</i><small>获得称号</small><b lang="ja">「${esc(t.n)}」</b><span>${esc(t.d)}</span><div>${bonusChips(t.b)}</div></div>`, 'big title');
+  setTimeout(() => { titleQ.shift(); if (titleQ.length) showTitleQ(); }, 3000);
+}
+// progress toward a title: [current, target, done]
+function goalOf(t, st) {
+  if (!t.goal) return null;
+  const [k, target] = t.goal;
+  const spots = Object.values(G.spots);
+  let v = 0, done;
+  if (k === 'ura') v = SPOTS.filter((x) => (G.spots[x.id]?.layer || 0) >= 2).length;
+  else if (k === 'oku') v = spots.filter((x) => x.layer >= 3).length;
+  else if (k === 'yokai') v = Object.keys(G.yokai).length;
+  else if (k === 'gbest') v = G.best;
+  else if (!st) return null;
+  else if (k.startsWith('acc:')) { const a = st.acc[k.slice(4)] || [0, 0]; v = a[0]; done = a[0] >= target && a[1] / a[0] >= 0.9; return [Math.min(v, target), target, done, a[0] ? Math.round((a[1] / a[0]) * 100) : 0]; }
+  else if (k.startsWith('lv:')) v = st.lv[k.slice(3)] || 0;
+  else v = st[k] || 0;
+  return [Math.min(v, target), target, done ?? v >= target];
+}
+function checkTitles(st) {
+  for (const [id, t] of Object.entries(TITLES)) {
+    if (G.titles[id]) continue;
+    if (t.set ? t.set.every((x) => G.titles[x]) : goalOf(t, st)?.[2]) giveTitle(id);
+  }
+}
+function checkMeta() { checkTitles(null); }
+// ---- level badges (N5…N1): effects grow with mastery
+export const LV_ORDER = ['N5', 'N4', 'N3', 'N2', 'N1'];
+const tierOf = (pct) => TIERS.reduce((t, x, k) => (pct >= x && k ? k : t), 0);
+export function badgeHtml(lv, pct, locked = false) {
+  const L = LEVELS[lv]; const t = locked ? 0 : tierOf(pct);
+  const parts = t >= 4 ? [12, 38, 62, 84].map((x, k) => `<i class="lvb-p" style="--x:${x}%;--d:${k * 0.65}s">${L.m}</i>`).join('') : '';
+  return `<span class="lvb t${t} ${locked ? 'locked' : ''}" style="--c:${L.c};--c2:${L.c2}"><span class="lvb-ring"></span><span class="lvb-core"><b>${lv}</b></span>${t >= 5 ? '<i class="lvb-crown">👑</i>' : ''}${parts}</span>`;
+}
+function checkBadges(st) {
+  G.tiers ||= {};
+  for (const [lv, pct] of Object.entries(st.lv)) {
+    const t = tierOf(pct);
+    if (t > (G.tiers[lv] || 0)) {
+      const first = G.tiers[lv] == null && t === 0;
+      G.tiers[lv] = t; save();
+      if (!first) setTimeout(() => { sfx('yokai'); toast(`<div class="g-bup">${badgeHtml(lv, pct)}<b>${lv} 徽章进化！</b><small>${['', '点亮了', '泛起了光晕', '彩虹光环出现了', `${LEVELS[lv].m} 开始飘落`, '满开 · 戴上了王冠'][t]}</small></div>`, 'big'); }, 1200);
+    }
+  }
+}
+export async function afterPractice() {
+  try { const st = await practiceStats(); checkTitles(st); checkBadges(st); } catch (e) { console.warn(e); }
 }
 function logAnswer(point, ok) {
   const l = (G.log[point] ||= [0, 0]);
@@ -149,6 +222,9 @@ function home(box) {
   const storyPending = d.story && !G.stories[d.story];
   const last = G.day >= DAYS.length - 1;
   const cur = G.cur && TITLES[G.cur];
+  const vnStarted = G.vnPos?.[d.story];
+  const paid = vnStarted || G.paid?.[d.story];
+  const tk = tickets();
   box.innerHTML = `
     <div class="g-top">
       <div class="g-cal ${d.weather === 'rain' ? 'rain' : ''}">
@@ -160,10 +236,11 @@ function home(box) {
         <div class="g-rname" lang="ja">${esc(r[1])}</div>
         <div class="g-xpbar"><i style="width:${pct}%"></i></div>
         <div class="g-xp">${G.xp} XP${next ? ` · 下一级 ${next[0]}` : ''}</div>
-        ${cur ? `<div class="g-curt" lang="ja">「${esc(cur[0])}」</div>` : ''}
+        ${cur ? `<div class="g-curt r-${cur.r}" lang="ja">「${esc(cur.n)}」</div>` : ''}
+        <div class="g-badges"></div>
       </div>
     </div>
-    ${storyPending ? `<button class="g-event" id="g-story"><span>${G.vnPos?.[d.story] ? `继续 ${Math.round(100 * G.vnPos[d.story] / STORY[d.story].lines.length)}%` : '今日事件'}</span><b lang="ja">${esc(STORY[d.story].title)}</b><i>▶</i></button>` : ''}
+    ${storyPending ? `<button class="g-event ${paid || tk ? '' : 'lock'}" id="g-story"><span>${vnStarted ? `继续 ${Math.round(100 * G.vnPos[d.story] / STORY[d.story].lines.length)}%` : paid ? '今日事件' : tk ? `今日事件 · 🎫×1` : '🔒 完成每日一练获得旅券'}</span><b lang="ja">${esc(STORY[d.story].title)}</b><i>${paid || tk ? '▶' : '›'}</i></button>` : ''}
     <div class="g-area">
       <div class="g-areahead"><b lang="ja">${esc(AREA.name)}</b><span>${esc(AREA.yomi)} · ${esc(AREA.lv)}</span></div>
       ${bi(AREA.intro, 'small')}
@@ -178,7 +255,18 @@ function home(box) {
       ${last ? `<div class="muted">第一年结束了。浅草可以继续自由探索。</div>` : `<button id="g-next" class="g-nextday">结束这一天 → ${DAYS[G.day + 1].date[0]}/${DAYS[G.day + 1].date[1]} ${esc(DAYS[G.day + 1].name)}</button>`}
     </div>`;
   wireBi(box);
-  box.querySelector('#g-story')?.addEventListener('click', () => { sfx('tap'); NAV({ v: 'tabi-story', id: d.story }); });
+  box.querySelector('#g-story')?.addEventListener('click', () => {
+    if (!paid) {
+      if (!useTicket()) { toast('🎫 旅券不够了：去「练习」完成每日一练就能拿到'); setTimeout(() => NAV({ v: 'quiz' }), 900); return; }
+      (G.paid ||= {})[d.story] = 1; save();
+    }
+    sfx('tap'); NAV({ v: 'tabi-story', id: d.story });
+  });
+  practiceStats().then((st) => {
+    checkTitles(st);
+    const el = box.querySelector('.g-badges');
+    if (el) el.innerHTML = LV_ORDER.filter((l) => st.lv[l] != null).map((l) => badgeHtml(l, st.lv[l])).join('');
+  }).catch(() => {});
   box.querySelector('#g-zukan').onclick = () => NAV({ v: 'tabi-zukan' });
   box.querySelector('#g-me').onclick = box.querySelector('#g-me2').onclick = () => NAV({ v: 'tabi-me' });
   mapPreview(box);
@@ -502,7 +590,7 @@ async function challenge(box, state) {
     sfx(ok ? 'ok' : 'ng');
     logAnswer(q.point || '其他', ok);
     if (q.uid) recordBank(q.uid, ok);
-    if (ok) addXp(5);
+    if (ok) answerXp(5, G.streak);
     save();
     box.querySelectorAll('.g-opt').forEach((b) => { const n = +b.dataset.k; if (n === q.a) b.classList.add('right'); else if (n === k) b.classList.add('wrong'); });
     if (!ok) box.querySelector('.g-qcard').classList.add('shake');
@@ -559,7 +647,7 @@ async function yokaiMeet(box, state) {
       const opts = box.querySelector('.g-opts'); if (opts.classList.contains('done')) return; opts.classList.add('done');
       const k = +b.dataset.k, ok = k === q.a;
       if (ok) S.ok++;
-      sfx(ok ? 'ok' : 'ng'); logAnswer(q.point || y.tag, ok); if (q.uid) recordBank(q.uid, ok); if (ok) addXp(5); save();
+      sfx(ok ? 'ok' : 'ng'); logAnswer(q.point || y.tag, ok); if (q.uid) recordBank(q.uid, ok); if (ok) answerXp(5, G.streak); save();
       box.querySelectorAll('.g-opt').forEach((x) => { const n = +x.dataset.k; if (n === q.a) x.classList.add('right'); else if (n === k) x.classList.add('wrong'); });
       const ex = box.querySelector('.g-qexp');
       ex.innerHTML = `<div class="g-res ${ok ? 'ok' : 'ng'}">${ok ? '◎' : '✗'}</div><div class="g-exptext">${esc(q.ex || '').replace(/\n/g, '<br>')}</div><button class="g-cta" id="g-nq">›</button>`;
@@ -681,7 +769,8 @@ function zukan(box, state) {
 }
 
 // ---------------- record / report ----------------
-function me(box) {
+async function me(box) {
+  let st = null; try { st = await practiceStats(); } catch { /* no bank */ }
   const { r, next } = rank();
   const spots = SPOTS.map((s) => G.spots[s.id]?.layer || 0);
   const okuTotal = SPOTS.filter((s) => s.oku).length;
@@ -704,8 +793,20 @@ function me(box) {
     <div class="g-sect">答题</div>
     <div class="g-nums"><div><b>${G.answers[0]}</b><span>答题数</span></div><div><b>${acc}%</b><span>正确率</span></div><div><b>${G.best}</b><span>最长连对</span></div></div>
     ${weak.length ? `<div class="g-sect">最需要加强的考点</div><div class="g-weak">${weak.slice(0, 6).map(([k, a, v]) => `<div><span>${esc(k)}</span>${bar(v[1], v[0])}<b class="${a >= 0.8 ? 'good' : a >= 0.5 ? 'mid' : 'bad'}">${Math.round(a * 100)}%</b><small>${v[1]}/${v[0]}</small></div>`).join('')}</div>` : ''}
-    <div class="g-sect">称号 <small>点一下设为当前称号</small></div>
-    <div class="g-titles">${Object.entries(TITLES).map(([id, t]) => `<button class="g-title ${G.titles[id] ? '' : 'no'} ${G.cur === id ? 'cur' : ''}" data-id="${id}"><b lang="ja">${G.titles[id] ? esc(t[0]) : '？？？'}</b><small>${esc(t[1])}</small></button>`).join('')}</div>
+    ${st ? `<div class="g-sect">日语等级徽章 <small>掌握越多，特效越多</small></div><div class="g-lvrow">${LV_ORDER.map((l) => `<div>${badgeHtml(l, st.lv[l] || 0, st.lv[l] == null)}<small>${st.lv[l] == null ? '未开放' : st.lv[l] + '%'}</small></div>`).join('')}</div>` : ''}
+    <div class="g-sect">当前属性 <small>来自当前称号 · 每个称号另加 知+1%</small></div>
+    <div class="g-attrs">${Object.entries(bonus()).map(([k, v]) => `<div class="${v ? '' : 'zero'}"><b>${ATTRS[k][0]}</b><span>${v ? esc(ATTRS[k][1](v)) : '—'}</span></div>`).join('')}</div>
+    <div class="g-sect">称号 <small>${Object.keys(G.titles).filter((id) => TITLES[id]).length}/${Object.keys(TITLES).length} · 点一下装备</small></div>
+    <div class="g-titles">${Object.entries(TITLES).sort((a, b) => !!G.titles[b[0]] - !!G.titles[a[0]]).map(([id, t]) => {
+      const got = !!G.titles[id]; const g = goalOf(t, st);
+      return `<button class="g-title r-${t.r} ${got ? '' : 'no'} ${G.cur === id ? 'cur' : ''}" data-id="${id}">
+        <i class="g-rar">${t.r}</i>${G.cur === id ? '<i class="g-eq">装备中</i>' : ''}
+        <b lang="ja">${got ? esc(t.n) : '？？？'}</b>
+        <small>${got ? esc(t.d) : '提示：' + esc(t.hint || '')}</small>
+        ${!got && g ? `<span class="g-tprog"><i style="width:${Math.round((g[0] / g[1]) * 100)}%"></i></span><small class="g-tnum">${g[0]}/${g[1]}${g[3] != null ? ` · 正确率 ${g[3]}%（需 90%）` : ''}</small>` : ''}
+        ${!got && t.set ? `<small class="g-tnum">${t.set.filter((x) => G.titles[x]).length}/${t.set.length}</small>` : ''}
+        <div class="g-tb">${bonusChips(t.b)}</div></button>`;
+    }).join('')}</div>
     <div class="g-sect">设置</div>
     <div class="g-sets">
       <label><input type="checkbox" id="g-furi" ${G.set.furi ? 'checked' : ''}> 显示假名注音</label>
