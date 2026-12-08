@@ -188,6 +188,7 @@ export async function renderPractice(box, state, ctx) {
       <div class="qprog"><i style="width:${(i / list.length) * 100}%"></i></div>
       <div class="qcard">
         <div class="qmeta">${esc(q.lv)} · ${esc(q.sec)} · ${esc(q.type)} · ${esc(q.unit)} 第${q.n}题</div>
+        ${q.ctx ? `<div class="qctx" lang="ja">${qHtml(q.ctx)}</div>` : ''}
         <div class="qtext" lang="ja">${qHtml(q.q)}</div>
         <div class="qopts">${q.o.map((o, k) => `<button class="qopt" data-k="${k + 1}" lang="ja"><b>${k + 1}</b>${esc(o)}</button>`).join('')}</div>
         <div class="qexp" hidden></div>

@@ -312,7 +312,7 @@ fetch('game/data/credits.json').then((r) => r.json()).then((j) => { CREDITS = j;
 const sessions = new Map();
 async function bankPick({ tag, n }) {
   let qs = [];
-  try { qs = (await allQuestions()).filter((q) => q.lv === AREA.lv && (!tag || (q.tags || []).includes(tag))); } catch { /* no bank */ }
+  try { qs = (await allQuestions()).filter((q) => q.lv === AREA.lv && !q.ctx && !q.q.includes('★') && q.q.length < 60 && (!tag || (q.tags || []).includes(tag))); } catch { /* no bank */ }
   return shuffle(qs).slice(0, n).map((q) => ({
     q: q.q, o: q.o, a: q.a, point: q.tags?.length ? q.tags[0] : q.point, ex: [q.tr, ...(q.notes || [])].filter(Boolean).join('\n'),
     uid: q.uid, bank: true,
