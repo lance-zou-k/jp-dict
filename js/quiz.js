@@ -165,6 +165,7 @@ async function selectQuestions(sel) {
   }
 }
 
+const optHtml = (t) => esc(t).replace(/__(.+?)__/g, '<u>$1</u>');
 // question text: __x__ → underline, （　） blank highlighted
 export function qHtml(t) {
   return esc(t).replace(/__(.+?)__/g, '<u>$1</u>').replace(/（[\s　]*）/g, '<span class="blank">（　　　）</span>');
@@ -190,7 +191,7 @@ export async function renderPractice(box, state, ctx) {
         <div class="qmeta">${esc(q.lv)} · ${esc(q.sec)} · ${esc(q.type)} · ${esc(q.unit)} 第${q.n}题</div>
         ${q.ctx ? `<div class="qctx" lang="ja">${qHtml(q.ctx)}</div>` : ''}
         <div class="qtext" lang="ja">${qHtml(q.q)}</div>
-        <div class="qopts">${q.o.map((o, k) => `<button class="qopt" data-k="${k + 1}" lang="ja"><b>${k + 1}</b>${esc(o)}</button>`).join('')}</div>
+        <div class="qopts">${q.o.map((o, k) => `<button class="qopt" data-k="${k + 1}" lang="ja"><b>${k + 1}</b><span>${optHtml(o)}</span></button>`).join('')}</div>
         <div class="qexp" hidden></div>
       </div>
       <div class="qnav" hidden><button class="primary" id="qnext">${i + 1 < list.length ? '下一题 ›' : '看结果'}</button></div>`;
@@ -215,7 +216,7 @@ export async function renderPractice(box, state, ctx) {
     });
     const exp = box.querySelector('.qexp');
     exp.innerHTML = `<div class="qres ${ok ? 'ok' : 'ng'}">${ok ? '✓ 正确' : `✗ 正确答案是 ${q.a}`}</div>
-      <div class="qfull" lang="ja">${qHtml(q.q).replace(/<span class="blank">（　　　）<\/span>/, `<span class="fill">${esc(q.o[q.a - 1])}</span>`)}</div>
+      <div class="qfull" lang="ja">${qHtml(q.q).replace(/<span class="blank">（　　　）<\/span>/, `<span class="fill">${optHtml(q.o[q.a - 1])}</span>`)}</div>
       ${q.tr ? `<div class="qtr" lang="zh-CN">${esc(q.tr)}</div>` : ''}
       <div class="qpoint">${q.tags && q.tags.length ? `考查词：<span lang="ja">${esc(q.point)}</span>　<small>${q.tags.map(esc).join('・')}</small>` : `考点：<span lang="ja">${esc(q.point)}</span>`}</div>
       ${(q.notes || []).map((n) => `<div class="qnote">${esc(n)}</div>`).join('')}
@@ -231,7 +232,7 @@ export async function renderPractice(box, state, ctx) {
     box.innerHTML = `<div class="qdone">
       <div class="qscore">${ok} / ${results.length}</div>
       <div class="muted">${title}</div>
-      ${results.filter((r) => !r.ok).map((r) => `<div class="qwrong" lang="ja">${esc(r.q.lv)}-${r.q.n}　${qHtml(r.q.q)} → <b>${esc(r.q.o[r.q.a - 1])}</b></div>`).join('')}
+      ${results.filter((r) => !r.ok).map((r) => `<div class="qwrong" lang="ja">${esc(r.q.lv)}-${r.q.n}　${qHtml(r.q.q)} → <b>${optHtml(r.q.o[r.q.a - 1])}</b></div>`).join('')}
       <div class="qacts">
         ${wrongIds.length ? '<button class="primary" id="qredo">重做错题</button>' : ''}
         <button id="qhome">回到练习</button>
