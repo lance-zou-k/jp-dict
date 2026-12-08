@@ -72,6 +72,16 @@ function bar(s) {
   return `<span class="qstat">${s.done}/${s.total}${acc !== null ? ` · <b class="${acc >= 80 ? 'good' : acc >= 50 ? 'mid' : 'bad'}">${acc}%</b>` : ''}</span>
     <span class="qbar"><i style="width:${pct}%"></i></span>`;
 }
+// vocabulary/kanji questions group by their tags (a question can be in several); grammar by point
+const ORDER = ['长音', '促音', '拗音', '浊音・半浊音', '音读', '训读', '特殊读法', '送假名', '形近字', '同音字',
+  '名词', '动词', 'い形容词', 'な形容词', '副词', '外来语', '数量词', '拟声拟态词', '连语・惯用句'];
+function groups(list) {
+  const m = new Map();
+  for (const q of list) for (const g of (q.tags && q.tags.length ? q.tags : [q.point])) (m.get(g) || m.set(g, []).get(g)).push(q);
+  const rank = (g) => { const i = ORDER.indexOf(g); return i < 0 ? 999 : i; };
+  return new Map([...m].sort((a, b) => rank(a[0]) - rank(b[0])));
+}
+const inGroup = (q, g) => (q.tags && q.tags.length ? q.tags.includes(g) : q.point === g);
 const groupBy = (arr, f) => arr.reduce((m, x) => { const k = f(x); (m.get(k) || m.set(k, []).get(k)).push(x); return m; }, new Map());
 
 // ---------------- home ----------------
@@ -98,8 +108,8 @@ export async function renderHome(box, ctx) {
     for (const [sec, list] of groupBy(lvq, (q) => q.sec)) {
       body += `<div class="qsec"><div class="qsec-h"><b>${esc(sec)}</b>${bar(stats(list, p))}</div>`;
       for (const [type, tl] of groupBy(list, (q) => q.type)) {
-        const points = groupBy(tl, (q) => q.point);
-        body += `<details class="qtype"><summary><span>${esc(type)}</span><small>${points.size} 个考点</small>${bar(stats(tl, p))}</summary>
+        const points = groups(tl);
+        body += `<details class="qtype"><summary><span>${esc(type)}</span><small>${points.size} 个分类</small>${bar(stats(tl, p))}</summary>
           <button class="qrow all" data-k="type" data-v="${esc(sec + '\u0001' + type)}">练习全部 ${tl.length} 题 ›</button>
           ${[...points].map(([pt, pl]) => `<button class="qrow" data-k="point" data-v="${esc(sec + '\u0001' + type + '\u0001' + pt)}">
             <span lang="ja">${esc(pt)}</span>${pl.length > 1 ? `<small>${pl.length}题</small>` : ''}${bar(stats(pl, p))}</button>`).join('')}
@@ -146,7 +156,7 @@ async function selectQuestions(sel) {
   const [a, b, c] = (sel.v || '').split('\u0001');
   switch (sel.k) {
     case 'type': return { title: `${b}`, list: qs.filter((q) => q.sec === a && q.type === b) };
-    case 'point': return { title: c, list: qs.filter((q) => q.sec === a && q.type === b && q.point === c) };
+    case 'point': return { title: c, list: qs.filter((q) => q.sec === a && q.type === b && inGroup(q, c)) };
     case 'unit': return { title: sel.v, list: qs.filter((q) => q.unit === sel.v) };
     case 'wrong': return { title: '错题本', list: shuffle(qs.filter((q) => isWrong(p, q.uid))) };
     case 'new': return { title: '没做过的', list: qs.filter((q) => !p[q.uid]).slice(0, 20) };
@@ -177,7 +187,7 @@ export async function renderPractice(box, state, ctx) {
     box.innerHTML = `<div class="qhead"><span>${esc(title)}</span><span>${i + 1} / ${list.length}</span></div>
       <div class="qprog"><i style="width:${(i / list.length) * 100}%"></i></div>
       <div class="qcard">
-        <div class="qmeta">${esc(q.lv)} · ${esc(q.sec)} · ${esc(q.type)} · 第${q.n}题</div>
+        <div class="qmeta">${esc(q.lv)} · ${esc(q.sec)} · ${esc(q.type)} · ${esc(q.unit)} 第${q.n}题</div>
         <div class="qtext" lang="ja">${qHtml(q.q)}</div>
         <div class="qopts">${q.o.map((o, k) => `<button class="qopt" data-k="${k + 1}" lang="ja"><b>${k + 1}</b>${esc(o)}</button>`).join('')}</div>
         <div class="qexp" hidden></div>
@@ -206,7 +216,7 @@ export async function renderPractice(box, state, ctx) {
     exp.innerHTML = `<div class="qres ${ok ? 'ok' : 'ng'}">${ok ? '✓ 正确' : `✗ 正确答案是 ${q.a}`}</div>
       <div class="qfull" lang="ja">${qHtml(q.q).replace(/<span class="blank">（　　　）<\/span>/, `<span class="fill">${esc(q.o[q.a - 1])}</span>`)}</div>
       ${q.tr ? `<div class="qtr" lang="zh-CN">${esc(q.tr)}</div>` : ''}
-      <div class="qpoint">考点：<span lang="ja">${esc(q.point)}</span></div>
+      <div class="qpoint">${q.tags && q.tags.length ? `考查词：<span lang="ja">${esc(q.point)}</span>　<small>${q.tags.map(esc).join('・')}</small>` : `考点：<span lang="ja">${esc(q.point)}</span>`}</div>
       ${(q.notes || []).map((n) => `<div class="qnote">${esc(n)}</div>`).join('')}
       <div class="qhint">长按选中任意词可以查词典</div>`;
     exp.hidden = false;
