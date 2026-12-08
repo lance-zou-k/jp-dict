@@ -53,17 +53,38 @@ rt { font-size: 0.5em; color: var(--g-mute); }
 .g-map, .g-mapfs {
   --m-land: #f2ebdd; --m-water: #8fcbea; --m-park: #c6e3b0; --m-temple: #f5cdb8; --m-templeb: #e09a7c;
   --m-road: #ffffff; --m-roadc: #cdbca4; --m-walk: #ffd36e; --m-walkc: #d9952b; --m-ink: #5b4a3a;
+  --m-majorc: #c0ab90; --m-bridge: #fff7ea; --m-bridgec: #9c8a74; --m-far: #fffaf2; --m-rail: #6f7886; --m-rail2: #fff;
+  --m-halo: rgba(255,255,255,.92); --m-wlab: #1f6f9e; --m-alab: #b24d2c; --m-rlab: #4d5562;
+  --m-chip: rgba(255,255,255,.95); --m-chipb: rgba(0,0,0,.12); --m-chipt: #3b2f25; --m-pinring: #fff;
+  --m-ui: #fff; --m-uit: #3b2f25; --m-ui2: rgba(255,255,255,.92);
+}
+/* Dark map for the app's dark theme. Samsung Internet's own dark mode darkens light pages on its own
+   (ignoring color-scheme), which turned the light map muddy grey; a map that is already dark is left alone. */
+.dark .g-map, .dark .g-mapfs {
+  --m-land: #16181d; --m-water: #1d4664; --m-park: #1c3322; --m-temple: #3d2722; --m-templeb: #8a5039;
+  --m-road: #3e434d; --m-roadc: #0b0c0f; --m-walk: #9c7630; --m-walkc: #3d2f14; --m-ink: #d8d2c6;
+  --m-majorc: #08090b; --m-bridge: #5a606c; --m-bridgec: #08090b; --m-far: #343841; --m-rail: #6a7280; --m-rail2: #16181d;
+  --m-halo: rgba(10,11,14,.9); --m-wlab: #79b8e4; --m-alab: #f29270; --m-rlab: #a9b1bf;
+  --m-chip: rgba(28,30,36,.95); --m-chipb: rgba(255,255,255,.14); --m-chipt: #ebe5da; --m-pinring: #e8e8ea;
+  --m-ui: #262930; --m-uit: #ebe5da; --m-ui2: rgba(22,24,29,.94);
 }
 .g-map { position: relative; margin: 8px -4px 0; border-radius: 14px; overflow: hidden; background: var(--m-land); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
 .g-map svg { display: block; width: 100%; aspect-ratio: 1000 / 880; touch-action: pan-y; }
-.g-maphint { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: var(--m-ink); background: rgba(255,255,255,.85); border-radius: 10px; padding: 2px 8px; pointer-events: none; }
-.g-mapattr { position: absolute; left: 6px; bottom: 4px; font-size: 9px; color: #7a6a58; background: rgba(255,255,255,.7); border-radius: 6px; padding: 0 4px; pointer-events: none; }
+.g-maphint { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: var(--m-ink); background: var(--m-ui2); border-radius: 10px; padding: 2px 8px; pointer-events: none; }
+.g-mapattr { position: absolute; left: 6px; bottom: 4px; font-size: 9px; color: var(--m-ink); opacity: .8; background: var(--m-ui2); border-radius: 6px; padding: 0 4px; pointer-events: none; }
 .g-mapattr.fs { bottom: calc(env(safe-area-inset-bottom) + 66px); left: 12px; }
 .m-land { fill: var(--m-land); }
 .m-water { fill: var(--m-water); }
 .m-river { fill: none; stroke: var(--m-water); stroke-linecap: round; stroke-linejoin: round; }
 .far .m-streetc { display: none; }
-.far .m-fill.m-street { stroke-width: 1.6px; stroke: #fffaf2; }
+.far .m-fill.m-street { stroke-width: 1.6px; stroke: var(--m-far); }
+/* middle zoom: thinner roads so the street grid does not blur together */
+.mid .m-streetc { stroke-width: 4px; } .mid .m-fill.m-street { stroke-width: 2.4px; }
+.mid .m-roadc { stroke-width: 6px; } .mid .m-fill.m-road { stroke-width: 4px; }
+.mid .m-majorc, .mid .m-bridgec { stroke-width: 9px; } .mid .m-fill.m-major, .mid .m-fill.m-bridge { stroke-width: 6px; }
+.mid .m-walkc { stroke-width: 6px; } .mid .m-fill.m-walk { stroke-width: 4px; }
+.far .m-roadc { stroke-width: 5px; } .far .m-fill.m-road { stroke-width: 3px; }
+.far .m-majorc, .far .m-bridgec { stroke-width: 7px; } .far .m-fill.m-major, .far .m-fill.m-bridge { stroke-width: 4.5px; }
 .far .m-walkc { display: none; }
 .far .m-fill.m-walk { stroke-width: 3px; }
 .m-park { fill: var(--m-park); }
@@ -72,32 +93,32 @@ rt { font-size: 0.5em; color: var(--g-mute); }
 .m-case { stroke: var(--m-roadc); }
 .m-fill { stroke: var(--m-road); }
 .m-walkc { stroke: var(--m-walkc); } .m-fill.m-walk { stroke: var(--m-walk); }
-.m-bridgec { stroke: #9c8a74; stroke-linecap: butt; } .m-fill.m-bridge { stroke: #fff7ea; stroke-linecap: butt; }
-.m-majorc { stroke: #c0ab90; }
-.m-rail { fill: none; stroke: #6f7886; stroke-width: 5; vector-effect: non-scaling-stroke; }
-.m-rail2 { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 8 8; vector-effect: non-scaling-stroke; }
-.m-lab { font-family: "Noto Sans CJK JP", sans-serif; font-weight: 700; fill: var(--m-ink); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: rgba(255,255,255,.92); stroke-linejoin: round; }
-.m-lab.water { fill: #1f6f9e; letter-spacing: .3em; }
-.m-lab.area { fill: #b24d2c; }
-.m-lab.rail { fill: #4d5562; }
+.m-bridgec { stroke: var(--m-bridgec); stroke-linecap: butt; } .m-fill.m-bridge { stroke: var(--m-bridge); stroke-linecap: butt; }
+.m-majorc { stroke: var(--m-majorc); }
+.m-rail { fill: none; stroke: var(--m-rail); stroke-width: 5; vector-effect: non-scaling-stroke; }
+.m-rail2 { fill: none; stroke: var(--m-rail2); stroke-width: 3; stroke-dasharray: 8 8; vector-effect: non-scaling-stroke; }
+.m-lab { font-family: "Noto Sans CJK JP", sans-serif; font-weight: 700; fill: var(--m-ink); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--m-halo); stroke-linejoin: round; }
+.m-lab.water { fill: var(--m-wlab); letter-spacing: .3em; }
+.m-lab.area { fill: var(--m-alab); }
+.m-lab.rail { fill: var(--m-rlab); }
 .g-pin { cursor: pointer; }
 .g-pin .hit { fill: transparent; }
-.g-pin .pinb { fill: #9a93a3; stroke: #fff; stroke-width: 2.5; }
+.g-pin .pinb { fill: #9a93a3; stroke: var(--m-pinring); stroke-width: 2.5; }
 .g-pin .pinc { fill: #fff; }
 .g-pin.l1 .pinb, .g-pin.l1 .clb { fill: #ff7ea8; }
 .g-pin.l2 .pinb, .g-pin.l2 .clb { fill: #f0b429; }
 .g-pin.l3 .pinb, .g-pin.l3 .clb { fill: #8b6cf0; }
 .g-pin .pini { font-size: 15px; text-anchor: middle; }
-.g-pin .pinbg { fill: rgba(255,255,255,.95); stroke: rgba(0,0,0,.12); stroke-width: 1; }
-.g-pin .pinl { font: 700 12px "Noto Sans CJK JP", sans-serif; fill: #3b2f25; text-anchor: middle; }
-.g-pin .clb { fill: #9a93a3; stroke: #fff; stroke-width: 3; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
+.g-pin .pinbg { fill: var(--m-chip); stroke: var(--m-chipb); stroke-width: 1; }
+.g-pin .pinl { font: 700 12px "Noto Sans CJK JP", sans-serif; fill: var(--m-chipt); text-anchor: middle; }
+.g-pin .clb { fill: #9a93a3; stroke: var(--m-pinring); stroke-width: 3; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
 .g-pin .cln { font: 800 17px system-ui, sans-serif; fill: #fff; text-anchor: middle; }
 .g-pin .pulse { fill: none; stroke: #ff3d7f; stroke-width: 4; animation: g-pulse 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 .g-mapfs { position: fixed; inset: 0; z-index: 30; background: var(--m-land); }
 .g-mapfs svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
 .g-mapfs .g-back2 { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 10px; z-index: 2; }
-.g-mapfit { position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: 12px; z-index: 2; border: 0; border-radius: 16px; padding: 6px 14px; background: #fff; color: #3b2f25; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
-.g-legend.fs { position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 12px); background: rgba(255,255,255,.92); color: #3b2f25; border-radius: 14px; padding: 8px 12px; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.15); margin: 0; }
+.g-mapfit { position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: 12px; z-index: 2; border: 0; border-radius: 16px; padding: 6px 14px; background: var(--m-ui); color: var(--m-uit); font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.g-legend.fs { position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 12px); background: var(--m-ui2); color: var(--m-uit); border-radius: 14px; padding: 8px 12px; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.15); margin: 0; }
 .g-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--g-mute); margin-top: 8px; }
 .g-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
 .g-legend .l0 { background: #9a93a3; } .g-legend .l1 { background: #ff7ea8; } .g-legend .l2 { background: #f0b429; } .g-legend .l3 { background: #8b6cf0; }

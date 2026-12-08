@@ -272,7 +272,7 @@ function mountMap(svg, initial, fit) {
     const w = v[2], h = fit ? H : w * (r.height / r.width);
     svg.setAttribute('viewBox', `${v[0]} ${v[1]} ${w} ${h}`);
     const k = (r.width || 360) / w;
-    svg.classList.toggle('far', k < 0.6);
+    svg.classList.toggle('far', k < 0.6); svg.classList.toggle('mid', k >= 0.6 && k < 1.1);
     ov.innerHTML = mapOverlay(k);
   };
   set(v);
