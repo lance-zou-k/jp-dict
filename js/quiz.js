@@ -130,7 +130,7 @@ export async function practiceStats() {
     if (inSrs(r) && r[4] >= 2) mastered++;
     if (r[0] - r[1] >= 3) wrong3 = 1;
   }
-  const hex = [...new Set(qs.map((q) => q.lv))].some((lv) => radarScores(qs.filter((q) => q.lv === lv), p).every(hexOk)) ? 1 : 0;
+  const hex = radarScores(qs, p).every(hexOk) ? 1 : 0;
   return { streak: Math.max(M.streak.best, 0), daily: M.dailyCount, night: M.night, correct: M.correct, combo: M.combo, mastered, wrong3, acc, hex, lv: levelMastery(qs, p) };
 }
 // ---- ability radar: six skills, scored by each question's latest result
@@ -171,12 +171,13 @@ function radarSvg(now, prev, hex) {
 // enough answers for the hexagon: 20, or 80% of a small question type
 const hexOk = (a) => a.total > 0 && a.n >= Math.min(20, Math.ceil(a.total * 0.8)) && a.score >= 85;
 const grade = (v) => v == null ? '–' : v >= 90 ? 'S' : v >= 80 ? 'A' : v >= 65 ? 'B' : v >= 50 ? 'C' : 'D';
-function radarCard(qs, p, lv, M) {
-  const lvq = qs.filter((q) => q.lv === lv);
+// shared across every level: one picture of the whole of your Japanese
+function radarCard(qs, p, M) {
+  const lvq = qs;
   const now = radarScores(lvq, p);
   const today = dayNum();
   // one snapshot per day, to compare with a week ago
-  const H = ((M.hist ||= {})[lv] ||= {});
+  const H = ((M.hist ||= {}).all ||= {});
   if (now.some((a) => a.n)) { H[today] = now.map((a) => a.score); for (const d of Object.keys(H)) if (+d < today - 40) delete H[d]; saveMeta(M); }
   const old = Object.keys(H).map(Number).filter((d) => d <= today - 7).sort((a, b) => b - a)[0];
   const prev = old != null ? H[old] : null;
@@ -198,7 +199,7 @@ function radarCard(qs, p, lv, M) {
     }
     msg += `<button class="qrd-go" data-ax="${worst.k}">练「${worst.k}」15 题 ›</button>`;
   }
-  return `<div class="qradar ${hex ? 'hex' : ''}"><div class="qrd-h"><b>能力分析</b><small>${lv} · 按每题最近一次的结果</small></div>
+  return `<div class="qradar ${hex ? 'hex' : ''}"><div class="qrd-h"><b>能力分析</b><small>全部等级 · 按每题最近一次的结果</small></div>
     ${radarSvg(now, prev, hex)}
     <div class="qrd-legend"><span><i class="now"></i>现在</span>${prev ? '<span><i class="prev"></i>一周前</span>' : ''}</div>
     <div class="qrd-msg">${msg}</div>
@@ -296,7 +297,7 @@ export async function renderHome(box, ctx) {
       <button class="primary" id="q-daily">${done ? '再练一组' : D ? '继续' : '开始'}</button>
       <div class="qd-sub">🎫 旅券 ×${M.tickets}<small>（开启「旅」的今日事件）</small>${bonus().shield ? `<span>🛡 断签保护 ${shieldLeft(M, today)}</span>` : ''}</div>
     </div>
-    ${radarCard(qs, p, ui.lv, M)}
+    ${radarCard(qs, p, M)}
     <div class="qtop">
       <div class="qsum">${bar(s)}</div>
       <div class="qacts">
@@ -340,8 +341,9 @@ async function selectQuestions(sel) {
     case 'new': return { title: '没做过的', list: qs.filter((q) => !p[q.uid]).slice(0, 20) };
     case 'ids': return { title: '重做错题', list: qs.filter((q) => sel.ids.includes(q.uid)) };
     case 'axis': {
-      const pool = qs.filter((q) => axisOf(q) === sel.v);
-      const wrongFirst = shuffle(pool.filter((q) => isWrong(p, q.uid))), fresh = shuffle(pool.filter((q) => !p[q.uid])), rest = shuffle(pool.filter((q) => p[q.uid] && !isWrong(p, q.uid)));
+      const pool = (await allQuestions()).filter((q) => axisOf(q) === sel.v);
+      const lvRank = (q) => -parseInt(q.lv.slice(1), 10); // easier levels first
+      const wrongFirst = shuffle(pool.filter((q) => isWrong(p, q.uid))), fresh = shuffle(pool.filter((q) => !p[q.uid])).sort((a, b) => lvRank(a) - lvRank(b)), rest = shuffle(pool.filter((q) => p[q.uid] && !isWrong(p, q.uid)));
       return { title: `补强 · ${sel.v}`, list: [...wrongFirst, ...fresh, ...rest].slice(0, 15) };
     }
     case 'review': return { title: '加练一组', list: buildRound(await allQuestions(), p, sel.lv).list };
