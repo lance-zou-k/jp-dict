@@ -132,6 +132,7 @@ export async function render(box, state, ctx) {
   const v = state.v;
   if (v === 'tabi') return home(box);
   if (v === 'tabi-spot') return spot(box, state);
+  if (v === 'tabi-map') return mapFull(box, state);
   if (v === 'tabi-story') return story(box, state);
   if (v === 'tabi-zukan') return zukan(box, state);
   if (v === 'tabi-me') return me(box);
@@ -162,11 +163,11 @@ function home(box) {
         ${cur ? `<div class="g-curt" lang="ja">「${esc(cur[0])}」</div>` : ''}
       </div>
     </div>
-    ${storyPending ? `<button class="g-event" id="g-story"><span>今日事件</span><b lang="ja">${esc(STORY[d.story].title)}</b><i>▶</i></button>` : ''}
+    ${storyPending ? `<button class="g-event" id="g-story"><span>${G.vnPos?.[d.story] ? `继续 ${Math.round(100 * G.vnPos[d.story] / STORY[d.story].lines.length)}%` : '今日事件'}</span><b lang="ja">${esc(STORY[d.story].title)}</b><i>▶</i></button>` : ''}
     <div class="g-area">
       <div class="g-areahead"><b lang="ja">${esc(AREA.name)}</b><span>${esc(AREA.yomi)} · ${esc(AREA.lv)}</span></div>
       ${bi(AREA.intro, 'small')}
-      <div class="g-map">${mapSvg()}</div>
+      <div class="g-map"><svg role="img" aria-label="浅草地图"></svg><span class="g-maphint">⤢ 点地图放大</span></div>
       <div class="g-legend"><span><i class="l0"></i>未去</span><span><i class="l1"></i>表</span><span><i class="l2"></i>里</span><span><i class="l3"></i>奥</span><span><i class="lx"></i>今日限定</span></div>
     </div>
     <div class="g-row">
@@ -177,10 +178,10 @@ function home(box) {
       ${last ? `<div class="muted">第一年结束了。浅草可以继续自由探索。</div>` : `<button id="g-next" class="g-nextday">结束这一天 → ${DAYS[G.day + 1].date[0]}/${DAYS[G.day + 1].date[1]} ${esc(DAYS[G.day + 1].name)}</button>`}
     </div>`;
   wireBi(box);
-  box.querySelector('#g-story')?.addEventListener('click', () => { sfx('tap'); NAV({ v: 'tabi-story', id: d.story, i: 0 }); });
+  box.querySelector('#g-story')?.addEventListener('click', () => { sfx('tap'); NAV({ v: 'tabi-story', id: d.story }); });
   box.querySelector('#g-zukan').onclick = () => NAV({ v: 'tabi-zukan' });
   box.querySelector('#g-me').onclick = box.querySelector('#g-me2').onclick = () => NAV({ v: 'tabi-me' });
-  box.querySelectorAll('.g-pin').forEach((p) => p.addEventListener('click', () => { sfx('tap'); NAV({ v: 'tabi-spot', id: p.dataset.id }); }));
+  mapPreview(box);
   box.querySelector('#g-next')?.addEventListener('click', () => {
     if (storyPending) { toast('今天的事件还没看哦～'); return; }
     const miss = SPOTS.filter(okuToday);
@@ -197,22 +198,163 @@ function proj() {
   const W = 1000, H = Math.round(W * (n - s) / ((e - w) * kx));
   return { W, H, p: ([lat, lon]) => [((lon - w) / (e - w)) * W, ((n - lat) / (n - s)) * H] };
 }
-function mapSvg() {
+// ---------------- map ----------------
+const ICON = { kaminarimon: '🏮', nakamise: '🍡', hozomon: '🏯', hondo: '🙏', jinja: '⛩️', hanayashiki: '🎡', rokku: '🎭', kappabashi: '🍳', kappadera: '🥒', sumida: '🌉', imado: '🐈' };
+const ROADW = { major: [13, 9], road: [9, 6], street: [6.5, 4], walk: [9, 6], bridge: [13, 9] }; // [casing, fill] in screen px
+// static layers: land / water / parks / roads; widths in screen px (non-scaling-stroke)
+function mapBase() {
   const { W, H, p } = proj();
   const path = (pts) => pts.map((q, i) => (i ? 'L' : 'M') + p(q).map((v) => v.toFixed(1)).join(' ')).join('');
-  let g = '';
+  let g = `<rect class="m-land" x="-2000" y="-2000" width="${W + 4000}" height="${H + 4000}"/>`;
   for (const a of MAP.areas || []) g += `<path class="m-${a.k}" d="${path(a.pts)}Z"/>`;
-  for (const l of MAP.lines || []) g += `<path class="m-${l.k}" d="${path(l.pts)}"/>`;
-  for (const t of MAP.labels || []) { const [x, y] = p(t.at); g += `<text class="m-lab ${t.k || ''}" x="${x}" y="${y}" ${t.r ? `transform="rotate(${t.r} ${x} ${y})"` : ''}>${esc(t.t)}</text>`; }
-  for (const s of SPOTS) {
-    const [x, y] = p(s.pos);
-    const L = G.spots[s.id]?.layer || 0;
-    const hot = okuToday(s);
-    g += `<g class="g-pin l${L} ${hot ? 'hot' : ''}" data-id="${s.id}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
-      ${hot ? '<circle class="pulse" r="30"/>' : ''}<circle class="hit" r="34"/><path class="pinb" d="M0 0 C-14 -18 -16 -26 -16 -32 A16 16 0 1 1 16 -32 C16 -26 14 -18 0 0Z"/><circle class="pind" cy="-32" r="6"/>
-      <text class="pinl" ${s.lab === 'l' ? 'x="-22" y="-26" text-anchor="end"' : s.lab === 'r' ? 'x="22" y="-26" text-anchor="start"' : 'y="-56"'} lang="ja">${esc(s.short || s.name.replace(/（.*）/, ''))}</text></g>`;
+  const lines = MAP.lines || [];
+  const order = ['street', 'road', 'walk', 'major', 'bridge'];
+  for (const l of lines) if (l.k === 'rail') g += `<path class="m-rail" d="${path(l.pts)}"/><path class="m-rail2" d="${path(l.pts)}"/>`;
+  for (const k of order) for (const l of lines) if (l.k === k) g += `<path class="m-case m-${k}c" stroke-width="${ROADW[k][0]}" d="${path(l.pts)}"/>`;
+  for (const k of order) for (const l of lines) if (l.k === k) g += `<path class="m-fill m-${k}" stroke-width="${ROADW[k][1]}" d="${path(l.pts)}"/>`;
+  return g;
+}
+// labels and pins: drawn at constant screen size for the current zoom (k = screen px per map unit)
+function mapOverlay(k) {
+  const { p } = proj();
+  const u = 1 / k;
+  let g = '';
+  for (const t of MAP.labels || []) {
+    const [x, y] = p(t.at);
+    const fs = t.k === 'water' ? 15 : t.k === 'area' ? 13 : 11.5;
+    g += `<text class="m-lab ${t.k || ''}" x="${x}" y="${y}" font-size="${fs * u}" stroke-width="${3.5 * u}" ${t.r ? `transform="rotate(${t.r} ${x} ${y})"` : ''}>${esc(t.t)}</text>`;
   }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="浅草地图">${g}</svg>`;
+  // greedy clustering in screen space
+  const pts = SPOTS.map((s) => ({ s, xy: p(s.pos) }));
+  const clusters = [];
+  for (const q of pts) {
+    const c = clusters.find((c) => Math.hypot(c.xy[0] - q.xy[0], c.xy[1] - q.xy[1]) * k < 58);
+    if (c) { c.m.push(q.s); c.xy = [(c.xy[0] * (c.m.length - 1) + q.xy[0]) / c.m.length, (c.xy[1] * (c.m.length - 1) + q.xy[1]) / c.m.length]; } else clusters.push({ xy: q.xy, m: [q.s] });
+  }
+  for (const c of clusters) {
+    const [x, y] = c.xy;
+    const tr = `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u})`;
+    if (c.m.length === 1) {
+      const s = c.m[0], L = G.spots[s.id]?.layer || 0, hot = okuToday(s);
+      const name = s.short || s.name.replace(/（.*）/, '');
+      const tw = name.length * 12 + 14;
+      g += `<g class="g-pin l${L} ${hot ? 'hot' : ''}" data-id="${s.id}" transform="${tr}">
+        ${hot ? '<circle class="pulse" cy="-22" r="22"/>' : ''}<circle class="hit" cy="-14" r="26"/>
+        <path class="pinb" d="M0 0 L-7 -9 A17 17 0 1 1 7 -9 Z" transform="translate(0 0)"/><circle class="pinc" cy="-22" r="13"/>
+        <text class="pini" y="-17">${ICON[s.id] || '📍'}</text>
+        <rect class="pinbg" x="${-tw / 2}" y="4" width="${tw}" height="18" rx="9"/><text class="pinl" y="17.5" lang="ja">${esc(name)}</text></g>`;
+    } else {
+      const ids = c.m.map((s) => s.id).join(',');
+      const lv = Math.min(...c.m.map((s) => G.spots[s.id]?.layer || 0));
+      const hot = c.m.some(okuToday);
+      const name = (c.m.find((s) => s.id === 'hondo') ? '浅草寺' : (c.m[0].short || c.m[0].name)) + ` 等${c.m.length}处`;
+      const tw = name.length * 11.5 + 14;
+      g += `<g class="g-pin cl l${lv} ${hot ? 'hot' : ''}" data-cl="${ids}" transform="${tr}">
+        ${hot ? '<circle class="pulse" r="26"/>' : ''}<circle class="hit" r="28"/>
+        <circle class="clb" r="19"/><text class="cln" y="6">${c.m.length}</text>
+        <rect class="pinbg" x="${-tw / 2}" y="22" width="${tw}" height="18" rx="9"/><text class="pinl" y="35.5" lang="ja">${esc(name)}</text></g>`;
+    }
+  }
+  return g;
+}
+// draws base once, overlay for the current view; returns setView([x, y, w])
+function mountMap(svg, initial, fit) {
+  const { W, H } = proj();
+  svg.innerHTML = `<g>${mapBase()}</g><g class="m-ov"></g>`;
+  const ov = svg.lastChild;
+  let v = initial.slice();
+  const set = (nv) => {
+    v = nv;
+    const r = svg.getBoundingClientRect();
+    const w = v[2], h = fit ? H : w * (r.height / r.width);
+    svg.setAttribute('viewBox', `${v[0]} ${v[1]} ${w} ${h}`);
+    ov.innerHTML = mapOverlay((r.width || 360) / w);
+  };
+  set(v);
+  return { set, get: () => v, W, H };
+}
+function wireMapTaps(svg, onPin, onCluster, onEmpty) {
+  let down = null;
+  svg.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  svg.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-id],[data-cl]');
+    if (t?.dataset.id) onPin(t.dataset.id);
+    else if (t?.dataset.cl) onCluster(t.dataset.cl.split(','));
+    else onEmpty?.();
+  });
+}
+function mapPreview(box) {
+  const svg = box.querySelector('.g-map svg');
+  const { W } = proj();
+  mountMap(svg, [0, 0, W], true);
+  wireMapTaps(svg, (id) => { sfx('tap'); NAV({ v: 'tabi-spot', id }); }, (ids) => { sfx('tap'); NAV({ v: 'tabi-map', focus: ids }); }, () => NAV({ v: 'tabi-map' }));
+}
+function mapFull(box, state) {
+  box.innerHTML = `<div class="g-mapfs"><svg role="img" aria-label="浅草地图"></svg>
+    <button class="g-back2" aria-label="返回">‹</button><button class="g-mapfit">全图</button>
+    <div class="g-legend fs"><span><i class="l0"></i>未去</span><span><i class="l1"></i>表</span><span><i class="l2"></i>里</span><span><i class="l3"></i>奥</span><span><i class="lx"></i>今日限定</span></div></div>`;
+  box.querySelector('.g-back2').onclick = () => history.back();
+  const svg = box.querySelector('svg');
+  const { W, H, p } = proj();
+  const r0 = svg.getBoundingClientRect();
+  const asp = r0.height / r0.width;
+  const fitAll = () => { const w = Math.max(W, H / asp) * 1.04; return [W / 2 - w / 2, H / 2 - (w * asp) / 2, w]; };
+  const around = (ids) => {
+    const xy = SPOTS.filter((s) => ids.includes(s.id)).map((s) => p(s.pos));
+    const pad = ids.length > 6 ? 1.18 : 2.4;
+    const xs = xy.map((q) => q[0]), ys = xy.map((q) => q[1]);
+    const w = Math.max(340, (Math.max(...xs) - Math.min(...xs)) * pad, ((Math.max(...ys) - Math.min(...ys)) * pad) / asp);
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    return [cx - w / 2, cy - (w * asp) / 2, w];
+  };
+  const start = state.view || (state.focus ? around(state.focus) : around(SPOTS.map((s) => s.id)));
+  const M = mountMap(svg, start, false);
+  const maxW = fitAll()[2], minW = 120;
+  const clamp = ([x, y, w]) => {
+    w = Math.min(maxW, Math.max(minW, w));
+    const h = w * asp;
+    x = Math.min(Math.max(x, -w * 0.4), W - w * 0.6);
+    y = Math.min(Math.max(y, -h * 0.4), H - h * 0.6);
+    return [x, y, w];
+  };
+  let raf = 0, pending = null;
+  const apply = (nv) => { pending = clamp(nv); if (!raf) raf = requestAnimationFrame(() => { raf = 0; M.set(pending); history.replaceState({ ...history.state, view: pending }, ''); }); };
+  const animateTo = (target) => {
+    const from = M.get(), t0 = performance.now();
+    const tick = (t) => { const a = Math.min(1, (t - t0) / 280), e = 1 - (1 - a) ** 3; M.set(clamp(from.map((v, i) => v + (target[i] - v) * e))); if (a < 1) requestAnimationFrame(tick); else history.replaceState({ ...history.state, view: M.get() }, ''); };
+    requestAnimationFrame(tick);
+  };
+  // pointer pan / pinch
+  const pts = new Map();
+  let last = null;
+  const toMap = (cx, cy, v) => { const r = svg.getBoundingClientRect(); return [v[0] + ((cx - r.left) / r.width) * v[2], v[1] + ((cy - r.top) / r.height) * v[2] * asp]; };
+  const gesture = () => {
+    const a = [...pts.values()];
+    if (a.length === 1) return { c: a[0], d: 0 };
+    return { c: [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2], d: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) };
+  };
+  svg.addEventListener('pointerdown', (e) => { svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = { g: gesture(), v: M.get() }; });
+  svg.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const g = gesture(), v = last.v, r = svg.getBoundingClientRect();
+    let w = v[2];
+    if (g.d && last.g.d) w = v[2] * (last.g.d / g.d);
+    const anchor = toMap(last.g.c[0], last.g.c[1], v);
+    const nx = anchor[0] - ((g.c[0] - r.left) / r.width) * w, ny = anchor[1] - ((g.c[1] - r.top) / r.height) * w * asp;
+    apply([nx, ny, w]);
+  });
+  const up = (e) => { pts.delete(e.pointerId); last = pts.size ? { g: gesture(), v: pending || M.get() } : null; };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const v = M.get(), f = Math.exp(e.deltaY * 0.0015), a = toMap(e.clientX, e.clientY, v), w = v[2] * f;
+    apply([a[0] - (a[0] - v[0]) * f, a[1] - (a[1] - v[1]) * f, w]);
+  }, { passive: false });
+  svg.addEventListener('dblclick', (e) => { const v = M.get(), a = toMap(e.clientX, e.clientY, v), w = v[2] / 2; animateTo(clamp([a[0] - w / 2, a[1] - (w * asp) / 2, w])); });
+  box.querySelector('.g-mapfit').onclick = () => animateTo(fitAll());
+  wireMapTaps(svg, (id) => { sfx('tap'); NAV({ v: 'tabi-spot', id }); }, (ids) => { sfx('tap'); animateTo(clamp(around(ids))); });
 }
 
 // ---------------- spot ----------------
@@ -267,7 +409,7 @@ function spot(box, state) {
   body.querySelector('[data-go]')?.addEventListener('click', (e) => NAV({ v: 'tabi-spot', id: s.id, tab: e.target.dataset.go }, true));
   body.querySelector('#g-ch')?.addEventListener('click', () => { sfx('tap'); NAV({ v: 'tabi-quiz', kind: 'spot', id: s.id, sid: 'q' + Date.now() }); });
   body.querySelector('#g-yk')?.addEventListener('click', () => { sfx('yokai'); NAV({ v: 'tabi-yokai', id: s.oku.yokai, sid: 'y' + Date.now() }); });
-  body.querySelector('#g-trs')?.addEventListener('click', () => NAV({ v: 'tabi-story', id: s.oku.travel, i: 0 }));
+  body.querySelector('#g-trs')?.addEventListener('click', () => NAV({ v: 'tabi-story', id: s.oku.travel }));
   body.querySelector('#g-travel')?.addEventListener('click', () => {
     const t = s.travel; sfx('unlock');
     body.querySelector('#g-trv').innerHTML = `<div class="g-travelcard"><img src="${img(t.photo)}" alt=""><div class="g-era">${esc(t.era)}</div>${bi(t)}<div class="g-credit">${credit(t.photo)}</div></div>`;
@@ -433,14 +575,18 @@ async function yokaiMeet(box, state) {
 // ---------------- story (visual novel) ----------------
 function story(box, state) {
   const S = STORY[state.id];
-  let i = state.i || 0;
+  G.vnPos = G.vnPos || {};
+  let i = state.i ?? G.vnPos[state.id] ?? 0;
+  if (i >= S.lines.length) i = 0;
+  const resumed = i > 0;
   let bg = S.bg, onstage = [];
   // replay state up to i (background / characters)
   for (let k = 0; k < i && k < S.lines.length; k++) { const l = S.lines[k]; if (l.bg) bg = l.bg; if (l.show) onstage = l.show; }
   box.innerHTML = `<div class="g-vn"><div class="g-vnbg"></div><div class="g-vnchars"></div>
-    <div class="g-vntop"><button class="g-back2">‹</button><span lang="ja">${esc(S.title)}</span><button class="g-vnzh">中</button></div>
+    <div class="g-vntop"><button class="g-back2">‹</button><span lang="ja">${esc(S.title)}</span>${resumed ? '<button class="g-vnre" title="从头开始">⟲</button>' : ''}<button class="g-vnzh">中</button></div>
     <div class="g-vnbox" id="g-vnbox"></div></div>`;
   box.querySelector('.g-back2').onclick = () => history.back();
+  box.querySelector('.g-vnre')?.addEventListener('click', () => { if (confirm('从头开始这段剧情？')) { delete G.vnPos[state.id]; save(); NAV({ v: state.v, id: state.id, i: 0 }, true); } });
   let zhOn = false;
   box.querySelector('.g-vnzh').onclick = (e) => { zhOn = !zhOn; e.target.classList.toggle('on', zhOn); box.querySelectorAll('.g-vnzhline').forEach((z) => z.hidden = !zhOn); };
   const setBg = () => { const el = box.querySelector('.g-vnbg'); el.className = 'g-vnbg'; if (bg.startsWith('scene:')) { el.style.backgroundImage = ''; el.classList.add('sc-' + bg.slice(6)); } else el.style.backgroundImage = `url('${img(bg)}')`; };
@@ -453,6 +599,7 @@ function story(box, state) {
     if (i >= S.lines.length) return end();
     const l = S.lines[i];
     history.replaceState({ ...state, i }, '');
+    if (!G.stories[state.id]) { G.vnPos[state.id] = i; save(); }
     if (l.bg) { bg = l.bg; setBg(); }
     if (l.show) { onstage = l.show; setChars(); }
     if (!l.ja && !l.choice && !l.yokai && !l.xp && !l.title && !l.flag) { i++; return step(); }
@@ -494,7 +641,8 @@ function story(box, state) {
     vb.onclick = () => { i++; sfx('page'); step(); };
   };
   const end = () => {
-    if (!G.stories[state.id]) { G.stories[state.id] = Date.now(); save(); }
+    if (!G.stories[state.id]) G.stories[state.id] = Date.now();
+    delete G.vnPos[state.id]; save();
     vb.innerHTML = `<div class="g-vnend"><b lang="ja">${esc(S.title)}</b><span>— 完 —</span><button class="g-cta" id="g-vnb">返回地图</button></div>`;
     vb.onclick = null;
     vb.querySelector('#g-vnb').onclick = () => NAV({ v: 'tabi' }, true);
