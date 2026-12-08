@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>妖怪图鉴 样品</title>
+<style>
+body{margin:0;background:#000;color:#e6e6e8;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;padding:16px}
+h1{font-size:20px;margin:4px 4px 14px;color:#f3c9d8}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{border-radius:18px;padding:10px 10px 12px;background:radial-gradient(120% 80% at 50% 0%,var(--c1),#0b0b10 70%);border:1px solid #2a2a33;position:relative;overflow:hidden}
+.card::after{content:"";position:absolute;inset:6px;border:1px solid rgba(255,255,255,.08);border-radius:13px;pointer-events:none}
+.no{font-size:11px;color:#9a9aa6;letter-spacing:.08em}
+.stars{position:absolute;right:12px;top:9px;color:#f5c542;font-size:12px}
+svg{display:block;width:100%;height:auto}
+.name{font:700 20px "Noto Sans CJK JP",sans-serif;text-align:center;margin-top:2px}
+.yomi{font-size:12px;color:#a9a9b4;text-align:center;margin-top:-4px}
+.tag{display:block;width:max-content;margin:6px auto 4px;font-size:12px;padding:1px 10px;border-radius:10px;background:rgba(255,255,255,.08);color:var(--tc)}
+.lore{font-size:12.5px;color:#c9c9d2;margin-top:4px}
+.lore .ja{font-family:"Noto Sans CJK JP",sans-serif;color:#eee}
+</style></head><body>
+<h1>妖怪図鑑 ・ 样品 4 只</h1>
+<div class="grid">
+
+<!-- ================= 河童 ================= -->
+<div class="card" style="--c1:#12402a;--tc:#8fe3a0">
+<div class="no">No.012 ・ 水辺</div><div class="stars">★★☆</div>
+<svg viewBox="0 0 240 250">
+<defs>
+ <radialGradient id="kHead" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#b6ef9c"/><stop offset="1" stop-color="#5fb653"/></radialGradient>
+ <radialGradient id="kShell" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#b78549"/><stop offset="1" stop-color="#6e4520"/></radialGradient>
+ <radialGradient id="eyeG" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#2b5f8a"/><stop offset=".6" stop-color="#14263f"/><stop offset="1" stop-color="#0a0f1c"/></radialGradient>
+ <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f3ff"/><stop offset="1" stop-color="#7cc8f2"/></linearGradient>
+</defs>
+<ellipse cx="120" cy="238" rx="62" ry="8" fill="#000" opacity=".45"/>
+<!-- water ripples -->
+<ellipse cx="120" cy="236" rx="90" ry="10" fill="none" stroke="#3d8fb8" stroke-width="2" opacity=".5"/>
+<ellipse cx="120" cy="236" rx="110" ry="13" fill="none" stroke="#3d8fb8" stroke-width="1.5" opacity=".25"/>
+<g stroke="#20331c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+ <!-- shell -->
+ <ellipse cx="120" cy="172" rx="60" ry="52" fill="url(#kShell)"/>
+ <path d="M75 150 L95 138 L120 142 L145 138 L165 150 M95 138 L92 118 M145 138 L148 118 M120 142 L120 165 M78 185 L100 175 L120 182 L140 175 L162 185" fill="none" stroke="#4c2e12" stroke-width="2.2"/>
+ <!-- feet -->
+ <path d="M86 222 q-14 4 -16 12 q10 -3 13 2 q4 -5 10 -1 q4 -6 11 -3 q-2 -8 -18 -10z" fill="#5fb653"/>
+ <path d="M154 222 q14 4 16 12 q-10 -3 -13 2 q-4 -5 -10 -1 q-4 -6 -11 -3 q2 -8 18 -10z" fill="#5fb653"/>
+ <!-- body -->
+ <path d="M80 175 q0 -38 40 -38 q40 0 40 38 q0 48 -40 48 q-40 0 -40 -48z" fill="#7cc76a"/>
+ <path d="M98 180 q0 -22 22 -22 q22 0 22 22 q0 30 -22 30 q-22 0 -22 -30z" fill="#f4eab0" stroke-width="2.2"/>
+ <path d="M104 178 h32 M103 190 h34 M106 202 h28" stroke="#d8c97f" stroke-width="1.6"/>
+ <!-- cucumber -->
+ <g transform="rotate(-22 120 182)">
+  <rect x="78" y="174" width="88" height="17" rx="8.5" fill="#3f8f3a"/>
+  <path d="M86 179 l3 -2 M98 185 l3 -2 M110 178 l3 -2 M122 186 l3 -2 M134 179 l3 -2 M146 185 l3 -2 M157 178 l3 -2" stroke="#b9e59a" stroke-width="2"/>
+  <path d="M166 182 q6 -1 8 -6" fill="none" stroke-width="2.5"/>
+ </g>
+ <!-- arms -->
+ <path d="M84 166 q-10 14 6 24 q8 2 12 -4" fill="#7cc76a"/>
+ <path d="M156 160 q14 10 2 24 q-8 4 -13 -2" fill="#7cc76a"/>
+ <!-- head -->
+ <circle cx="120" cy="96" r="60" fill="url(#kHead)"/>
+ <!-- hair fringe -->
+ <path d="M64 86 q6 -24 18 -30 l2 12 l8 -20 l6 14 l10 -18 l4 16 l8 -18 l6 16 l9 -16 l3 15 l10 -12 l2 13 q12 8 16 28 q-12 -14 -30 -18 q-26 -6 -50 4 q-14 6 -22 18z" fill="#2f6b34"/>
+ <!-- dish -->
+ <ellipse cx="120" cy="44" rx="36" ry="13" fill="#f3fbff"/>
+ <ellipse cx="120" cy="43" rx="27" ry="8.5" fill="url(#water)" stroke-width="2"/>
+ <!-- eyes -->
+ <ellipse cx="96" cy="104" rx="14" ry="18" fill="url(#eyeG)"/>
+ <ellipse cx="144" cy="104" rx="14" ry="18" fill="url(#eyeG)"/>
+ <!-- beak -->
+ <path d="M106 128 q14 -8 28 0 q-4 12 -14 12 q-10 0 -14 -12z" fill="#ffd25a"/>
+ <path d="M108 130 q12 5 24 0" fill="none" stroke-width="2"/>
+</g>
+<!-- eye highlights / lashes -->
+<g fill="#fff"><ellipse cx="91" cy="96" rx="5" ry="6"/><circle cx="101" cy="111" r="2.6"/><ellipse cx="139" cy="96" rx="5" ry="6"/><circle cx="149" cy="111" r="2.6"/></g>
+<path d="M80 88 q16 -10 30 0 M130 88 q14 -10 30 0" stroke="#20331c" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<ellipse cx="80" cy="124" rx="9" ry="5" fill="#ff8fa3" opacity=".7"/><ellipse cx="160" cy="124" rx="9" ry="5" fill="#ff8fa3" opacity=".7"/>
+<!-- dakuten drops on the dish -->
+<g stroke="#7fd0ff" stroke-width="4" stroke-linecap="round"><path d="M150 18 l5 12"/><path d="M162 14 l5 12"/></g>
+<g fill="#bfe9ff"><path d="M60 40 q4 6 0 9 q-4 -3 0 -9z"/><path d="M184 60 q4 6 0 9 q-4 -3 0 -9z"/></g>
+</svg>
+<div class="name">河童</div><div class="yomi">かっぱ</div>
+<span class="tag">浊音・半浊音</span>
+<div class="lore"><span class="ja">頭のお皿に「゛」がのっています。</span><br>头顶的盘子里落了两滴「゛」，一不小心就把「か」念成「が」。据说最爱黄瓜，寿司「かっぱ巻き」就是由它得名。</div>
+</div>
+
+<!-- ================= 小豆洗い ================= -->
+<div class="card" style="--c1:#3a2410;--tc:#ffb27a">
+<div class="no">No.007 ・ 川辺</div><div class="stars">★☆☆</div>
+<svg viewBox="0 0 240 250">
+<defs>
+ <radialGradient id="aSkin" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffe6cf"/><stop offset="1" stop-color="#e9b58e"/></radialGradient>
+ <linearGradient id="aKimono" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b6a8f"/><stop offset="1" stop-color="#2c3f5c"/></linearGradient>
+ <radialGradient id="eyeA" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#8a4b25"/><stop offset=".6" stop-color="#3b1d0c"/><stop offset="1" stop-color="#1a0c05"/></radialGradient>
+ <pattern id="kasuri" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M3 7 h4 M7 3 v4" stroke="#8fb0d6" stroke-width="1.6" opacity=".7"/></pattern>
+</defs>
+<ellipse cx="120" cy="238" rx="64" ry="8" fill="#000" opacity=".45"/>
+<g stroke="#2b1a10" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+ <!-- body / kimono -->
+ <path d="M72 232 q-2 -60 48 -72 q50 12 48 72z" fill="url(#aKimono)"/>
+ <path d="M72 232 q-2 -60 48 -72 q50 12 48 72z" fill="url(#kasuri)" stroke="none"/>
+ <path d="M106 164 l14 26 l14 -26" fill="#f3e2c8" stroke-width="2.4"/>
+ <rect x="80" y="196" width="80" height="14" rx="4" fill="#c4553a"/>
+ <path d="M90 203 h60" stroke="#f0a77a" stroke-width="1.6"/>
+ <!-- basket (zaru) -->
+ <ellipse cx="120" cy="214" rx="56" ry="20" fill="#d4a85a"/>
+ <path d="M70 210 q50 22 100 0 M74 218 q46 18 92 0 M82 225 q38 12 76 0" fill="none" stroke="#9c7430" stroke-width="1.8"/>
+ <path d="M84 200 l-4 26 M100 196 l-2 32 M120 195 v34 M140 196 l2 32 M156 200 l4 26" stroke="#b58b41" stroke-width="1.5"/>
+ <ellipse cx="120" cy="206" rx="46" ry="11" fill="#7a2230" stroke-width="2"/>
+ <!-- hands -->
+ <ellipse cx="72" cy="206" rx="11" ry="9" fill="url(#aSkin)"/>
+ <ellipse cx="168" cy="206" rx="11" ry="9" fill="url(#aSkin)"/>
+ <!-- head -->
+ <ellipse cx="120" cy="104" rx="58" ry="56" fill="url(#aSkin)"/>
+ <!-- ears -->
+ <ellipse cx="62" cy="110" rx="9" ry="13" fill="url(#aSkin)"/>
+ <ellipse cx="178" cy="110" rx="9" ry="13" fill="url(#aSkin)"/>
+ <!-- side hair tufts -->
+ <path d="M66 82 q-12 6 -10 22 q6 -8 12 -8 q-6 10 0 18 q4 -14 10 -18z" fill="#dcdcdc"/>
+ <path d="M174 82 q12 6 10 22 q-6 -8 -12 -8 q6 10 0 18 q-4 -14 -10 -18z" fill="#dcdcdc"/>
+ <!-- tenugui headband -->
+ <path d="M64 78 q56 -26 112 0 l-2 12 q-54 -22 -108 0z" fill="#e9eef5"/>
+ <path d="M176 82 q12 -4 18 6 q-10 2 -14 10z" fill="#e9eef5"/>
+ <!-- eyes (smiling one, open one) -->
+ <path d="M84 112 q12 -12 24 0" fill="none" stroke-width="4"/>
+ <ellipse cx="146" cy="110" rx="12" ry="15" fill="url(#eyeA)"/>
+ <!-- mouth -->
+ <path d="M108 136 q12 12 24 0 q-12 4 -24 0z" fill="#d8475f" stroke-width="2.4"/>
+ <path d="M114 138 q6 4 12 0" stroke="#fff" stroke-width="2" fill="none"/>
+ <!-- eyebrows -->
+ <path d="M82 96 q12 -6 24 -2 M134 94 q12 -4 24 2" fill="none" stroke="#bdbdbd" stroke-width="4"/>
+</g>
+<g fill="#fff"><ellipse cx="142" cy="104" rx="4.5" ry="5.5"/><circle cx="150" cy="116" r="2.3"/></g>
+<ellipse cx="80" cy="128" rx="9" ry="5" fill="#ff8fa3" opacity=".65"/><ellipse cx="160" cy="128" rx="9" ry="5" fill="#ff8fa3" opacity=".65"/>
+<!-- beans flying as っ -->
+<g fill="#8e2335" stroke="#2b1a10" stroke-width="1.5"><ellipse cx="96" cy="182" rx="5" ry="4"/><ellipse cx="144" cy="178" rx="5" ry="4"/><ellipse cx="126" cy="170" rx="4.5" ry="3.6"/></g>
+<g font-family="Noto Sans CJK JP,sans-serif" font-weight="700" fill="#ffd8a8" stroke="#2b1a10" stroke-width="1"><text x="22" y="62" font-size="22">しゃき</text><text x="182" y="44" font-size="26" transform="rotate(12 190 40)">っ</text><text x="196" y="160" font-size="18" fill="#ffb27a">っ</text></g>
+</svg>
+<div class="name">小豆洗い</div><div class="yomi">あずきあらい</div>
+<span class="tag">促音（っ）</span>
+<div class="lore"><span class="ja">川で「しゃきしゃき」と音がします。</span><br>夜里在河边「しゃきしゃき」地洗红豆。它总把小小的「っ」混进豆子里冲走，害你写成「ざし」而不是「ざっし」。</div>
+</div>
+
+<!-- ================= ろくろ首 ================= -->
+<div class="card" style="--c1:#3b1230;--tc:#ffa6d0">
+<div class="no">No.021 ・ 屋敷</div><div class="stars">★★★</div>
+<svg viewBox="0 0 240 250">
+<defs>
+ <radialGradient id="rSkin" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff1ea"/><stop offset="1" stop-color="#f2c9b6"/></radialGradient>
+ <linearGradient id="rKimono" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ec4"/><stop offset="1" stop-color="#c94f86"/></linearGradient>
+ <radialGradient id="eyeR" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#c04a8c"/><stop offset=".6" stop-color="#5a1640"/><stop offset="1" stop-color="#240818"/></radialGradient>
+ <pattern id="sakura" width="26" height="26" patternUnits="userSpaceOnUse"><g transform="translate(13 13)" fill="#ffe3ef" opacity=".85"><circle r="2"/><ellipse cy="-5" rx="2.6" ry="4"/><ellipse cy="-5" rx="2.6" ry="4" transform="rotate(72)"/><ellipse cy="-5" rx="2.6" ry="4" transform="rotate(144)"/><ellipse cy="-5" rx="2.6" ry="4" transform="rotate(216)"/><ellipse cy="-5" rx="2.6" ry="4" transform="rotate(288)"/></g></pattern>
+</defs>
+<ellipse cx="78" cy="238" rx="54" ry="8" fill="#000" opacity=".45"/>
+<!-- paper lantern -->
+<g transform="translate(196 150)" stroke="#2a1020" stroke-width="2.5"><path d="M0 -22 v-10" fill="none"/><ellipse rx="18" ry="24" fill="#ffcf6e"/><path d="M-18 -8 h36 M-18 6 h36" stroke="#d08a2e" stroke-width="1.8"/><rect x="-10" y="-27" width="20" height="6" fill="#3a2a2a"/><rect x="-10" y="21" width="20" height="6" fill="#3a2a2a"/></g>
+<circle cx="196" cy="150" r="40" fill="#ffcf6e" opacity=".12"/>
+<g stroke="#2a1020" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+ <!-- kimono body -->
+ <path d="M30 236 q0 -52 48 -64 q48 12 48 64z" fill="url(#rKimono)"/>
+ <path d="M30 236 q0 -52 48 -64 q48 12 48 64z" fill="url(#sakura)" stroke="none"/>
+ <path d="M64 176 l14 22 l14 -22" fill="#fff6f0" stroke-width="2.4"/>
+ <rect x="40" y="200" width="76" height="16" rx="3" fill="#ffd56b"/>
+ <path d="M70 200 v16 M86 200 v16" stroke="#c9952a" stroke-width="2"/>
+ <!-- long neck: S curve -->
+ <path d="M70 176 C 62 120, 140 150, 128 100 S 150 50, 168 66" fill="none" stroke="#2a1020" stroke-width="17"/>
+ <path d="M70 176 C 62 120, 140 150, 128 100 S 150 50, 168 66" fill="none" stroke="#f7d6c6" stroke-width="11"/>
+ <!-- head (tilted) -->
+ <g transform="rotate(-12 160 64)">
+  <path d="M112 66 q0 -50 48 -50 q48 0 48 50 l0 26 q-10 -6 -12 -16 q-4 18 -18 20 q2 -12 -2 -20 q-14 16 -36 14 q8 -8 8 -18 q-12 10 -24 10 q4 -8 4 -16z" fill="#1d1420"/>
+  <ellipse cx="160" cy="70" rx="40" ry="38" fill="url(#rSkin)"/>
+  <!-- hime cut bangs -->
+  <path d="M118 58 q4 -38 42 -38 q38 0 42 38 l-12 0 l-4 -14 l-6 14 l-10 0 l-4 -16 l-6 16 l-10 0 l-4 -14 l-6 14z" fill="#1d1420"/>
+  <path d="M120 60 v40 q6 -6 8 -10 v-30z M200 60 v40 q-6 -6 -8 -10 v-30z" fill="#1d1420"/>
+  <!-- kanzashi -->
+  <circle cx="190" cy="32" r="7" fill="#ff7aa8"/><path d="M190 39 l6 14" stroke="#ffd56b" stroke-width="2.5"/>
+  <!-- eyes -->
+  <ellipse cx="143" cy="76" rx="9.5" ry="13" fill="url(#eyeR)"/>
+  <ellipse cx="177" cy="76" rx="9.5" ry="13" fill="url(#eyeR)"/>
+  <path d="M131 64 q11 -8 22 -2 M167 62 q11 -6 22 2" fill="none" stroke-width="3.2"/>
+  <path d="M154 94 q6 5 12 0" fill="none" stroke="#b43b5f" stroke-width="2.6"/>
+ </g>
+</g>
+<g transform="rotate(-12 160 64)"><g fill="#fff"><ellipse cx="140" cy="71" rx="3.6" ry="4.6"/><circle cx="146" cy="82" r="1.8"/><ellipse cx="174" cy="71" rx="3.6" ry="4.6"/><circle cx="180" cy="82" r="1.8"/></g>
+<ellipse cx="134" cy="90" rx="7" ry="4" fill="#ff8fb3" opacity=".7"/><ellipse cx="186" cy="90" rx="7" ry="4" fill="#ff8fb3" opacity=".7"/></g>
+<!-- long-vowel marks along the neck -->
+<g stroke="#ffd0e4" stroke-width="3.5" stroke-linecap="round" opacity=".9"><path d="M40 130 h16"/><path d="M150 124 h16"/><path d="M96 108 h14"/></g>
+<g font-family="Noto Sans CJK JP,sans-serif" font-size="13" fill="#ffd0e4" opacity=".9"><text x="18" y="112">え〜い</text><text x="168" y="118">が〜</text></g>
+</svg>
+<div class="name">ろくろ首</div><div class="yomi">ろくろくび</div>
+<span class="tag">长音（ー・う・い）</span>
+<div class="lore"><span class="ja">夜になると、首がながーくのびます。</span><br>白天是温柔的大小姐，一到夜里脖子就会「のびーる」。她会故意把「えいが」拉成「えーが」，让你分不清长音该写「い」还是「ー」。</div>
+</div>
+
+<!-- ================= 天狗 ================= -->
+<div class="card" style="--c1:#40140f;--tc:#ff9a8a">
+<div class="no">No.033 ・ 山</div><div class="stars">★★☆</div>
+<svg viewBox="0 0 240 250">
+<defs>
+ <radialGradient id="tFace" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ff8a74"/><stop offset="1" stop-color="#d23a2c"/></radialGradient>
+ <linearGradient id="tWing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f5c"/><stop offset="1" stop-color="#151827"/></linearGradient>
+ <radialGradient id="eyeT" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#ffcf4a"/><stop offset=".55" stop-color="#b86a10"/><stop offset="1" stop-color="#3b1d04"/></radialGradient>
+</defs>
+<ellipse cx="120" cy="238" rx="58" ry="8" fill="#000" opacity=".45"/>
+<!-- clouds -->
+<g fill="#2a2d40" opacity=".8"><ellipse cx="40" cy="200" rx="30" ry="10"/><ellipse cx="205" cy="215" rx="28" ry="9"/></g>
+<g stroke="#1a1010" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+ <!-- wings -->
+ <path d="M96 150 q-50 -40 -82 -18 q20 4 22 14 q-18 0 -24 14 q20 -2 26 8 q-16 4 -18 18 q22 -8 40 -4 q14 -10 36 -12z" fill="url(#tWing)"/>
+ <path d="M144 150 q50 -40 82 -18 q-20 4 -22 14 q18 0 24 14 q-20 -2 -26 8 q16 4 18 18 q-22 -8 -40 -4 q-14 -10 -36 -12z" fill="url(#tWing)"/>
+ <path d="M40 140 q24 4 50 16 M34 162 q26 -2 52 4 M206 140 q-24 4 -50 16 M206 162 q-26 -2 -52 4" stroke="#5a6187" stroke-width="2" fill="none"/>
+ <!-- body: yamabushi robe -->
+ <path d="M80 232 q-2 -56 40 -66 q42 10 40 66z" fill="#f2f0ea"/>
+ <path d="M106 170 l14 24 l14 -24" fill="#e2ddd0" stroke-width="2.2"/>
+ <!-- bonten pompoms -->
+ <g fill="#ffde59"><circle cx="100" cy="186" r="7"/><circle cx="100" cy="204" r="7"/><circle cx="140" cy="186" r="7"/><circle cx="140" cy="204" r="7"/></g>
+ <!-- geta -->
+ <path d="M92 232 h24 v6 h-24z M124 232 h24 v6 h-24z" fill="#6b4626"/>
+ <!-- feather fan -->
+ <g transform="rotate(18 176 170)">
+  <path d="M176 196 v-20" stroke="#6b4626" stroke-width="5"/>
+  <path d="M176 178 q-30 -18 -22 -52 q10 8 12 18 q2 -16 10 -24 q8 8 10 24 q2 -10 12 -18 q8 34 -22 52z" fill="#5a7a4a"/>
+  <path d="M176 176 v-44 M176 170 l-14 -26 M176 170 l14 -26" stroke="#3a5230" stroke-width="1.8" fill="none"/>
+ </g>
+ <ellipse cx="166" cy="196" rx="9" ry="8" fill="url(#tFace)"/>
+ <!-- head -->
+ <circle cx="120" cy="100" r="56" fill="url(#tFace)"/>
+ <!-- white hair -->
+ <path d="M66 92 q-6 30 10 50 q2 -16 8 -22 q-4 20 6 34 q4 -20 4 -34z M174 92 q6 30 -10 50 q-2 -16 -8 -22 q4 20 -6 34 q-4 -20 -4 -34z" fill="#f4f1ea"/>
+ <!-- tokin hat -->
+ <path d="M100 50 l20 -22 l20 22 l-6 8 h-28z" fill="#1f1f2a"/>
+ <path d="M106 50 h28" stroke="#4a4a5c" stroke-width="2"/>
+ <path d="M112 58 q8 6 16 0" fill="none" stroke="#1a1010" stroke-width="2.5"/>
+ <!-- eyebrows (stern but cute) -->
+ <path d="M80 86 l26 8 M160 86 l-26 8" stroke-width="5"/>
+ <!-- eyes -->
+ <ellipse cx="96" cy="104" rx="12" ry="14" fill="url(#eyeT)"/>
+ <ellipse cx="144" cy="104" rx="12" ry="14" fill="url(#eyeT)"/>
+ <!-- nose (long, upturned) -->
+ <path d="M112 110 q8 -4 16 0 q22 6 38 -2 q4 6 -2 12 q-20 10 -52 6z" fill="#e3463a"/>
+ <!-- mouth -->
+ <path d="M110 136 q10 6 20 0" fill="none" stroke-width="2.6"/>
+</g>
+<g fill="#fff"><ellipse cx="92" cy="99" rx="4" ry="5"/><circle cx="100" cy="110" r="2"/><ellipse cx="140" cy="99" rx="4" ry="5"/><circle cx="148" cy="110" r="2"/></g>
+<path d="M142 112 q10 -2 18 -6" stroke="#ffb3a6" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>
+<!-- particles flying between two signposts: に / で -->
+<g font-family="Noto Sans CJK JP,sans-serif" font-weight="800" stroke="#1a1010" stroke-width="1.2">
+ <g transform="translate(26 70)"><rect x="-4" y="-22" width="32" height="30" rx="6" fill="#ffefb0"/><text x="2" y="1" font-size="22" fill="#b0301f">に</text></g>
+ <g transform="translate(190 52)"><rect x="-4" y="-22" width="32" height="30" rx="6" fill="#ffefb0"/><text x="2" y="1" font-size="22" fill="#b0301f">で</text></g>
+</g>
+<path d="M60 62 q60 -46 126 -20" fill="none" stroke="#ff9a8a" stroke-width="2" stroke-dasharray="4 6"/>
+</svg>
+<div class="name">天狗</div><div class="yomi">てんぐ</div>
+<span class="tag">助词「に」「で」</span>
+<div class="lore"><span class="ja">山の上から、町まで飛んでいきます。</span><br>鞍马山的天狗，扇子一挥就在「に」和「で」之间飞来飞去。「部屋<b>で</b>寝る」还是「部屋<b>に</b>いる」？据说它曾教牛若丸（源义经）剑术。</div>
+</div>
+
+</div>
+</body></html>
