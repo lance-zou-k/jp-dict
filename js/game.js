@@ -3,7 +3,9 @@ import { AREA, SPOTS, OMIKUJI } from '../game/data/asakusa.js';
 import { CHARS, YOKAI, DAYS, RANKS, TITLES, ATTRS, LEVELS, TIERS } from '../game/data/world.js';
 import { STORY } from '../game/data/story.js';
 import { MAP } from '../game/data/asakusa-map.js';
-import { allQuestions, record as recordBank, qHtml, practiceStats, tickets, useTicket } from './quiz.js';
+import { TRAVELERS, ITEMS, DESTS, REGIONS, CARDS, NOTES, ART } from '../game/data/tabi.js';
+import { PHOTOS } from '../game/data/tabi-photos.js';
+import { allQuestions, record as recordBank, qHtml, practiceStats, tickets, useTicket, meta } from './quiz.js';
 
 const KEY = 'jpdict.game';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -100,13 +102,14 @@ function answerXp(base, combo) {
   let n = base + (combo >= 3 ? b.combo : 0);
   const crit = Math.random() < b.luck;
   if (crit) n *= 3;
-  return { xp: addXp(n), crit };
+  T().cuke += 1;
+  return { xp: addXp(n), crit, cuke: 1 };
 }
 export function onAnswer(ok, combo) {
   if (!ok) return { xp: 0, crit: false };
   const r = answerXp(3, combo); save(); return r;
 }
-export function onDaily() { const n = addXp(50); save(); return n; }
+export function onDaily() { const n = addXp(50); T().cuke += 10; save(); return n; }
 
 let titleQ = [];
 function giveTitle(id) {
@@ -211,6 +214,11 @@ export async function render(box, state, ctx) {
   if (v === 'tabi-me') return me(box);
   if (v === 'tabi-yokai') return yokaiMeet(box, state);
   if (v === 'tabi-quiz') return challenge(box, state);
+  if (v === 'tabi-trip') return trip(box);
+  if (v === 'tabi-pack') return pack(box, state);
+  if (v === 'tabi-shop') return shop(box);
+  if (v === 'tabi-mail') return mailView(box, state);
+  if (v === 'tabi-album') return album(box);
 }
 
 // ---------------- home ----------------
@@ -247,6 +255,8 @@ function home(box) {
       <div class="g-map"><svg role="img" aria-label="浅草地图"></svg><span class="g-maphint">⤢ 点地图放大</span><span class="g-mapattr">© OpenStreetMap contributors</span></div>
       <div class="g-legend"><span><i class="l0"></i>未去</span><span><i class="l1"></i>表</span><span><i class="l2"></i>里</span><span><i class="l3"></i>奥</span><span><i class="lx"></i>今日限定</span></div>
     </div>
+    ${(() => { const u = unreadMail(); const away = Object.entries(T().trav).filter(([, s]) => s.away).map(([id]) => TRV[id].name);
+      return `<button class="tb-banner ${u ? 'new' : ''}" id="g-trip"><span>${u ? '📮' : '🎒'}</span><div><b>妖怪の旅</b><small>${u ? `有 ${u} 封新的信！` : away.length ? `${esc(away.join('、'))} 旅行中……` : '旅伴在家，等着出发'}</small></div><em>🥒 ${T().cuke}</em><i>›</i></button>`; })()}
     <div class="g-row">
       <button class="g-tile" id="g-zukan"><span>👻</span>妖怪图鉴<small>${Object.keys(G.yokai).length} / ${YOKAI.length}</small></button>
       <button class="g-tile" id="g-me2"><span>📜</span>旅の記録<small>称号・数据</small></button>
@@ -268,6 +278,7 @@ function home(box) {
     if (el) el.innerHTML = LV_ORDER.filter((l) => st.lv[l] != null).map((l) => badgeHtml(l, st.lv[l])).join('');
   }).catch(() => {});
   box.querySelector('#g-zukan').onclick = () => NAV({ v: 'tabi-zukan' });
+  box.querySelector('#g-trip').onclick = () => { sfx('tap'); NAV({ v: 'tabi-trip' }); };
   box.querySelector('#g-me').onclick = box.querySelector('#g-me2').onclick = () => NAV({ v: 'tabi-me' });
   mapPreview(box);
   box.querySelector('#g-next')?.addEventListener('click', () => {
@@ -832,3 +843,277 @@ document.addEventListener('click', (e) => {
   const r = e.target.closest?.('.nofuri ruby');
   if (r) { r.classList.add('peek'); setTimeout(() => r.classList.remove('peek'), 1600); }
 });
+
+// ================= 妖怪の旅 (send yokai friends travelling; they write postcards home) =================
+const HOUR = 3600e3;
+const TRV = Object.fromEntries(TRAVELERS.map((t) => [t.id, t]));
+const DST = Object.fromEntries(DESTS.map((d) => [d.id, d]));
+const ITM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
+function T() {
+  return (G.tabi ||= { cuke: 20, bag: { onigiri: 2 }, unlocked: ['midori'], trav: {}, mail: [], sv: {}, trips: 0, rain: 0, seen: {}, last: [] });
+}
+export function addCuke(n) { T().cuke += n; }
+const cardsOf = (id) => Object.keys(CARDS[id] || {});
+const rareCount = () => T().mail.filter((m) => m.type === 'card' && m.rare && m.t <= Date.now()).length;
+const cardCount = () => new Set(T().mail.filter((m) => m.type === 'card' && m.t <= Date.now()).map((m) => m.trav + ':' + m.dest)).size;
+const maxAway = () => (T().unlocked.length >= 3 ? 2 : 1);
+const awayN = () => Object.values(T().trav).filter((s) => s.away).length;
+const visibleMail = () => T().mail.map((m, i) => ({ ...m, i })).filter((m) => m.t <= Date.now());
+export const unreadMail = () => { tick(); return visibleMail().filter((m) => !m.read).length; };
+
+function unlockState(tr) {
+  const t = T(), u = tr.unlock || {};
+  const parts = [];
+  if (tr.yokai) parts.push([`在浅草和${tr.name}交朋友`, G.yokai[tr.yokai] ? 1 : 0, 1]);
+  if (u.trips) parts.push(['旅行次数', t.trips, u.trips]);
+  if (u.streak) { let best = 0; try { best = meta().streak.best; } catch { /* */ } parts.push(['最长连续打卡', best, u.streak]); }
+  if (u.cards) parts.push(['收集明信片', cardCount(), u.cards]);
+  if (u.rain) parts.push(['去过下雨的地方', Math.min(t.rain, 1), 1]);
+  if (u.tierN5) parts.push(['N5 徽章到「彩虹光环」', Math.min(G.tiers?.N5 || 0, 3), 3]);
+  if (u.rare) parts.push(['稀有明信片', rareCount(), u.rare]);
+  const ready = parts.every(([, v, n]) => v >= n) && cardsOf(tr.id).length >= 8;
+  return { parts, ready };
+}
+function checkInvites(at) {
+  const t = T();
+  for (const tr of TRAVELERS) {
+    if (t.unlocked.includes(tr.id) || t.mail.some((m) => m.type === 'invite' && m.trav === tr.id)) continue;
+    if (unlockState(tr).ready) { t.mail.push({ type: 'invite', trav: tr.id, t: at, read: 0 }); break; } // one at a time
+  }
+}
+function tick() {
+  const t = T(), now = Date.now();
+  let changed = false;
+  for (const [id, s] of Object.entries(t.trav)) {
+    if (!s.away || now < s.back) continue;
+    s.away = false; t.trips++; changed = true;
+    t.sv[s.sv] = (t.sv[s.sv] || 0) + 1;
+    t.mail.push({ type: 'back', trav: id, sv: s.sv, t: s.back, read: 0 });
+    checkInvites(s.back);
+  }
+  if (changed) save();
+}
+function pickDest(trav, { region, kasa, ekiben, camera }) {
+  const t = T();
+  let c = DESTS.filter((d) => CARDS[trav]?.[d.id]);
+  if (region) { const r = c.filter((d) => d.r === region); if (r.length) c = r; }
+  if (camera) { const u = c.filter((d) => !t.seen[trav + ':' + d.id] && !t.mail.some((m) => m.type === 'card' && m.trav === trav && m.dest === d.id)); if (u.length) c = u; }
+  const fresh = c.filter((d) => !t.last.includes(d.id)); if (fresh.length) c = fresh;
+  const likes = TRV[trav].likes;
+  const w = c.map((d) => {
+    let x = 1 + 2 * d.tags.filter((g) => likes.includes(g)).length;
+    if (kasa) x *= d.tags.includes('rain') ? 5 : 0.4;
+    const far = REGIONS[d.r].far;
+    x *= ekiben ? [0.5, 1, 2.2][far] : [1.7, 1, 0.45][far];
+    return x;
+  });
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) return c[i]; }
+  return c[c.length - 1];
+}
+function depart(trav, items, region) {
+  const t = T(), now = Date.now();
+  const has = (k) => items.includes(k);
+  for (const k of items) t.bag[k]--;
+  let hours = 3 + Math.random() * 5;
+  if (has('ekiben')) hours += 5 + Math.random() * 6;
+  if (has('seishun')) hours += 3 + Math.random() * 3;
+  const n = has('seishun') ? 2 : 1;
+  const dests = [];
+  for (let k = 0; k < n; k++) {
+    const d = pickDest(trav, { region: has('chizu') ? region : null, kasa: has('kasa'), ekiben: has('ekiben'), camera: has('camera') && k === 0 });
+    dests.push(d); t.last = [d.id, ...t.last].slice(0, 4);
+    const rain = d.tags.includes('rain') && (has('kasa') || Math.random() < 0.4);
+    if (rain) t.rain++;
+    const rare = !!ART[trav + ':' + d.id] && Math.random() < (has('omamori') ? 0.14 : 0.07);
+    t.mail.push({ type: 'card', trav, dest: d.id, rain, rare, t: now + hours * HOUR * (0.25 + 0.55 * (k + Math.random() * 0.5) / n), read: 0 });
+  }
+  // a befriended yokai who is not away may drop by while the house is quiet
+  const visitors = NOTES.filter((x) => G.yokai[x.y] && !Object.entries(t.trav).some(([id, s]) => s.away && TRV[id].yokai === x.y) && TRV[trav].yokai !== x.y);
+  if (visitors.length && Math.random() < 0.6) {
+    const v = visitors[Math.floor(Math.random() * visitors.length)];
+    t.mail.push({ type: 'note', y: v.y, ja: v.ja, zh: v.zh, t: now + hours * HOUR * (0.2 + Math.random() * 0.6), read: 0 });
+  }
+  t.trav[trav] = { away: true, leave: now, back: now + hours * HOUR, dests: dests.map((d) => d.id), sv: dests[0].id };
+  save();
+}
+const travFace = (id, cls = '') => { const tr = TRV[id]; return tr?.img ? `<img class="tb-face ${cls}" src="${img('art:' + tr.img)}" alt="">` : `<i class="tb-face sil ${cls}">？</i>`; };
+const yokaiFace = (y) => { const k = YK[y]; return k?.img ? `<img class="tb-face" src="${img('art:' + k.img)}" alt="">` : '<i class="tb-face sil">？</i>'; };
+const hoursLeft = (ms) => { const h = ms / HOUR; return h < 1 ? '不到 1 小时' : `大约 ${Math.round(h)} 小时`; };
+const mailTitle = (m) => m.type === 'card' ? `${TRV[m.trav].name}的明信片 · ${DST[m.dest].n}` : m.type === 'back' ? `${TRV[m.trav].name}回来了！` : m.type === 'invite' ? `一封邀请信 · ${TRV[m.trav].name}` : `${YK[m.y]?.name || '？'}留了一张纸条`;
+const mailIcon = (m) => ({ card: '🏞️', back: '🎁', invite: '✉️', note: '📝' })[m.type];
+
+// ---- main screen
+function trip(box) {
+  tick();
+  const t = T(), now = Date.now();
+  const mail = visibleMail().reverse();
+  const unread = mail.filter((m) => !m.read);
+  const nextLocked = TRAVELERS.find((tr) => !t.unlocked.includes(tr.id));
+  box.innerHTML = `<div class="g-phead"><button class="g-back2">‹</button><b>妖怪の旅</b><span class="tb-cuke">🥒 ${t.cuke}</span></div>
+    <div class="tb-travs">${TRAVELERS.map((tr) => {
+      if (!t.unlocked.includes(tr.id)) {
+        if (tr !== nextLocked) return '';
+        const st = unlockState(tr);
+        return `<div class="tb-trav locked">${travFace(tr.id, 'sil')}<div class="tb-tinfo"><b>？？？</b><small>还有新的旅伴在等你……</small>
+          <div class="tb-cond">${st.parts.map(([k, v, n]) => `<span class="${v >= n ? 'ok' : ''}">${v >= n ? '✓' : '·'} ${esc(k)}${n > 1 ? ` ${Math.min(v, n)}/${n}` : ''}</span>`).join('')}</div></div></div>`;
+      }
+      const s = t.trav[tr.id];
+      if (s?.away) {
+        const got = t.mail.filter((m) => m.type === 'card' && m.trav === tr.id && m.t >= s.leave && m.t <= now);
+        const pct = Math.min(100, Math.round(((now - s.leave) / (s.back - s.leave)) * 100));
+        return `<div class="tb-trav away">${travFace(tr.id)}<div class="tb-tinfo"><b lang="ja">${esc(tr.name)}</b><small>旅行中 · ${hoursLeft(s.back - now)}后回来</small>
+          <span class="tb-prog"><i style="width:${pct}%"></i></span><small lang="ja">${got.length ? '現在地：' + esc(DST[got[got.length - 1].dest].n) : 'どこに{行|い}ったかな？'.replace(/\{([^|]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>')}</small></div></div>`;
+      }
+      const full = awayN() >= maxAway();
+      return `<div class="tb-trav">${travFace(tr.id)}<div class="tb-tinfo"><b lang="ja">${esc(tr.name)}</b><small>在家 · 喜欢：${esc(tr.zh)}</small>
+        <button class="g-cta tb-go" data-id="${tr.id}" ${full ? 'disabled' : ''}>${full ? '出发位已满' : '🎒 准备出发'}</button></div></div>`;
+    }).join('')}</div>
+    <div class="g-sect">📮 信箱 ${unread.length ? `<small class="tb-new">${unread.length} 封新的</small>` : ''}</div>
+    <div class="tb-mail">${mail.length ? mail.slice(0, 30).map((m) => `<button class="tb-m ${m.read ? '' : 'new'}" data-i="${m.i}"><span>${mailIcon(m)}</span><b>${esc(mailTitle(m))}</b>${m.rare ? '<i class="tb-sr">SR</i>' : ''}${m.rain ? '<i>☔</i>' : ''}</button>`).join('') : '<div class="muted small tb-empty">还没有信。让旅伴出发去旅行吧！</div>'}</div>
+    <div class="g-row">
+      <button class="g-tile" id="tb-shop"><span>🛒</span>浅草の店<small>用 🥒 买旅行用品</small></button>
+      <button class="g-tile" id="tb-album"><span>🖼️</span>アルバム<small>明信片 ${cardCount()} · 土产 ${Object.keys(t.sv).length}</small></button>
+    </div>
+    <div class="tb-help muted small">🥒 怎么赚：练习答对 1 题 +1，每日一练 +10，读明信片答对 +3。<br>旅行按真实时间进行，大约 3–20 小时。${maxAway() > 1 ? '现在可以同时派 2 位出门。' : '旅伴满 3 位后可以同时派 2 位出门。'}</div>`;
+  box.querySelector('.g-back2').onclick = () => history.back();
+  box.querySelectorAll('.tb-go').forEach((b) => b.onclick = () => { sfx('tap'); NAV({ v: 'tabi-pack', id: b.dataset.id }); });
+  box.querySelectorAll('.tb-m').forEach((b) => b.onclick = () => { sfx('page'); NAV({ v: 'tabi-mail', i: +b.dataset.i }); });
+  box.querySelector('#tb-shop').onclick = () => NAV({ v: 'tabi-shop' });
+  box.querySelector('#tb-album').onclick = () => NAV({ v: 'tabi-album' });
+}
+
+// ---- packing
+function pack(box, state) {
+  const t = T(), tr = TRV[state.id];
+  const sel = new Set(t.bag.onigiri > 0 ? ['onigiri'] : []);
+  let region = null;
+  const draw = () => {
+    const owned = ITEMS.filter((i) => (t.bag[i.id] || 0) > 0);
+    box.innerHTML = `<div class="g-phead"><button class="g-back2">‹</button><b>行李</b><span class="tb-cuke">🥒 ${t.cuke}</span></div>
+      <div class="tb-packhead">${travFace(tr.id, 'big')}<div><b lang="ja">${esc(tr.name)}</b><small>喜欢：${esc(tr.zh)}</small></div></div>
+      ${t.bag.onigiri > 0 ? '' : '<div class="tb-warn">没有おにぎり就出不了门。先去小店买一个吧（5 🥒）。</div>'}
+      <div class="g-sect">放进背包 <small>每样一次用一个</small></div>
+      <div class="tb-items">${owned.length ? owned.map((i) => `<button class="tb-item ${sel.has(i.id) ? 'on' : ''} ${i.need ? 'need' : ''}" data-id="${i.id}"><span>${i.e}</span><b lang="ja"><ruby>${esc(i.n)}<rt>${i.n === i.y ? '' : esc(i.y)}</rt></ruby></b><small>×${t.bag[i.id]}</small><em>${esc(i.zh)}</em></button>`).join('') : '<div class="muted small">背包是空的。</div>'}</div>
+      ${sel.has('chizu') ? `<div class="g-sect">去哪个地区？</div><div class="tb-regions">${Object.entries(REGIONS).map(([k, r]) => `<button class="${region === k ? 'on' : ''}" data-r="${k}" style="--rc:${r.c}" lang="ja">${esc(r.n)}</button>`).join('')}</div>` : ''}
+      <button class="g-cta tb-depart" ${sel.has('onigiri') && (!sel.has('chizu') || region) ? '' : 'disabled'}>いってらっしゃい！</button>
+      <button class="tb-toshop">🛒 去小店</button>`;
+    box.querySelector('.g-back2').onclick = () => history.back();
+    box.querySelector('.tb-toshop').onclick = () => NAV({ v: 'tabi-shop' });
+    box.querySelectorAll('.tb-item').forEach((b) => b.onclick = () => {
+      const id = b.dataset.id; if (ITM[id].need) return;
+      sel.has(id) ? sel.delete(id) : sel.add(id); sfx('tap'); draw();
+    });
+    box.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { region = b.dataset.r; sfx('tap'); draw(); });
+    box.querySelector('.tb-depart').onclick = () => {
+      depart(tr.id, [...sel], region); sfx('day');
+      box.innerHTML = `<div class="tb-bye">${travFace(tr.id, 'big wave')}<b lang="ja">いってきます！</b><small>${esc(tr.name)}出发了。旅途中会寄明信片回来。</small></div>`;
+      setTimeout(() => NAV({ v: 'tabi-trip' }, true), 1600);
+    };
+  };
+  draw();
+}
+
+// ---- shop
+function shop(box) {
+  const t = T();
+  box.innerHTML = `<div class="g-phead"><button class="g-back2">‹</button><b lang="ja">浅草の店</b><span class="tb-cuke">🥒 ${t.cuke}</span></div>
+    <div class="tb-shopk">${travFace('midori')}<div lang="ja">いらっしゃいませ！ <small>（欢迎光临！商品名都是日语单词，一起记住吧）</small></div></div>
+    <div class="tb-shop">${ITEMS.map((i) => `<div class="tb-si"><span>${i.e}</span><div><b lang="ja"><ruby>${esc(i.n)}<rt>${i.n === i.y ? '' : esc(i.y)}</rt></ruby></b><small>${esc(i.zh)}</small><em>持有 ${t.bag[i.id] || 0}</em></div>
+      <button data-id="${i.id}" ${t.cuke >= i.price ? '' : 'disabled'}>🥒 ${i.price}</button></div>`).join('')}</div>`;
+  box.querySelector('.g-back2').onclick = () => history.back();
+  box.querySelectorAll('.tb-si button').forEach((b) => b.onclick = () => {
+    const i = ITM[b.dataset.id]; if (t.cuke < i.price) return;
+    t.cuke -= i.price; t.bag[i.id] = (t.bag[i.id] || 0) + 1; save(); sfx('ok');
+    toast(`买了 ${i.e} <span lang="ja">${esc(i.n)}</span>`); shop(box);
+  });
+}
+
+// ---- one piece of mail
+function postcardFront(m, k) {
+  const d = DST[m.dest], ph = PHOTOS[m.dest], art = m.rare && ART[m.trav + ':' + m.dest];
+  const tilt = ((k * 37) % 17) - 8, pos = ['br', 'bl', 'br2'][k % 3];
+  const bg = art ? `style="background-image:url('game/img/tabi/art/${art}.webp')"` : ph ? `style="background-image:url('game/img/tabi/${m.dest}.webp')"` : `style="--rc:${REGIONS[d.r].c}"`;
+  return `<div class="pc-front ${ph || art ? 'photo' : 'ph'} ${m.rain ? 'rain' : ''} ${m.rare ? 'rare' : ''}" ${bg}>
+    ${ph || art ? '' : `<div class="pc-emoji">${d.e}</div>`}
+    <div class="pc-place" lang="ja"><b>${esc(d.n)}</b><small>${esc(REGIONS[d.r].n)}</small></div>
+    ${art ? '' : `<div class="pc-sticker ${pos}" style="--tilt:${tilt}deg">${travFace(m.trav)}</div>`}
+    <div class="pc-stamp">${d.e}<small>${new Date(m.t).getMonth() + 1}/${new Date(m.t).getDate()}</small></div>
+    ${m.rare ? '<i class="pc-sr">SR</i>' : ''}${m.rain ? '<i class="pc-rainic">☔</i>' : ''}</div>
+    ${ph && !art ? `<div class="pc-credit">Photo: ${esc(ph.author)} · <a href="${esc(ph.source)}" target="_blank" rel="noopener">${esc(ph.license)}</a></div>` : ''}`;
+}
+function mailView(box, state) {
+  tick();
+  const t = T(), m = t.mail[state.i];
+  if (!m || m.t > Date.now()) return NAV({ v: 'tabi-trip' }, true);
+  const first = !m.read;
+  m.read = 1;
+  let body = '';
+  if (m.type === 'card') {
+    t.seen[m.trav + ':' + m.dest] = 1;
+    const c = CARDS[m.trav][m.dest];
+    body = `${postcardFront(m, state.i)}
+      <div class="pc-back"><div class="pc-from">${travFace(m.trav)}<b lang="ja">${esc(TRV[m.trav].name)}より</b></div>${bi(c)}</div>
+      <div class="g-sect">读一读 <small>答对 +3 🥒</small></div>
+      <div class="g-qcard"><div class="g-qtext" lang="ja">${rb(c.q.q)}</div>
+        <div class="g-opts">${shuffle(c.q.o.map((o, k) => [o, k + 1])).map(([o, k]) => `<button class="g-opt" data-k="${k}" lang="ja">${rb(o)}</button>`).join('')}</div>
+        <div class="g-qexp" hidden></div></div>`;
+  } else if (m.type === 'back') {
+    const sv = DST[m.sv].sv;
+    body = `<div class="tb-back">${travFace(m.trav, 'big')}${bi({ ja: TRV[m.trav].home })}
+      <div class="tb-svcard"><span>${sv.e}</span><b lang="ja"><ruby>${esc(sv.n)}<rt>${sv.n === sv.y ? '' : esc(sv.y)}</rt></ruby></b><small>${esc(DST[m.sv].n)} の おみやげ</small><em>${esc(sv.zh)}</em></div>
+      <small class="muted">已经放进「アルバム」的土产架上了。</small></div>`;
+  } else if (m.type === 'invite') {
+    const tr = TRV[m.trav];
+    if (!t.unlocked.includes(tr.id)) { t.unlocked.push(tr.id); setTimeout(() => { sfx('yokai'); toast(`<b>新的旅伴！</b><br><span lang="ja">${esc(tr.name)}</span> 可以去旅行了`, 'big'); }, 600); }
+    body = `<div class="tb-letter">${travFace(tr.id, 'big')}${bi(tr.invite)}<div class="tb-newmate">✨ ${esc(tr.name)}成为了旅伴！<br><small>喜欢：${esc(tr.zh)}</small></div></div>`;
+  } else {
+    body = `<div class="tb-note">${yokaiFace(m.y)}${bi({ ja: m.ja, zh: m.zh })}<small class="muted">—— ${esc(YK[m.y]?.name || '')}</small></div>`;
+  }
+  save();
+  box.innerHTML = `<div class="g-phead"><button class="g-back2">‹</button><b>${mailIcon(m)} ${esc(mailTitle(m))}</b><span></span></div><div class="tb-mailv ${first ? 'enter' : ''}">${body}</div>`;
+  wireBi(box);
+  box.querySelector('.g-back2').onclick = () => history.back();
+  if (m.type === 'card') {
+    const c = CARDS[m.trav][m.dest];
+    box.querySelectorAll('.g-opt').forEach((b) => b.onclick = () => {
+      const opts = box.querySelector('.g-opts'); if (opts.classList.contains('done')) return; opts.classList.add('done');
+      const k = +b.dataset.k, ok = k === c.q.a;
+      sfx(ok ? 'ok' : 'ng');
+      box.querySelectorAll('.g-opt').forEach((x) => { const n = +x.dataset.k; if (n === c.q.a) x.classList.add('right'); else if (n === k) x.classList.add('wrong'); });
+      const ex = box.querySelector('.g-qexp');
+      const paid = !m.quiz && ok;
+      if (!m.quiz) m.quiz = ok ? 1 : 2;
+      if (paid) addCuke(3);
+      if (ok) addXp(3);
+      save();
+      ex.innerHTML = `<div class="g-res ${ok ? 'ok' : 'ng'}">${ok ? `◎ 正解！${paid ? ' 🥒+3' : ''}` : '✗ 再读一遍明信片看看～'}</div>`; ex.hidden = false;
+    });
+  }
+}
+
+// ---- album: postcards by region, souvenir shelf
+function album(box) {
+  tick();
+  const t = T(), now = Date.now();
+  const got = {};
+  t.mail.forEach((m, i) => { if (m.type === 'card' && m.t <= now) { const k = m.trav + ':' + m.dest; if (!got[k] || m.rare) got[k] = i; } });
+  const travs = TRAVELERS.filter((tr) => t.unlocked.includes(tr.id));
+  const svs = DESTS.filter((d) => t.sv[d.id]);
+  box.innerHTML = `<div class="g-phead"><button class="g-back2">‹</button><b>アルバム</b><span class="tb-cuke">${Object.keys(got).length} 张</span></div>
+    <div class="g-sect">土产架 <small>${svs.length}/${DESTS.length} · 点一下看单词</small></div>
+    <div class="tb-shelf">${DESTS.map((d) => t.sv[d.id] ? `<button class="tb-sv" data-d="${d.id}"><span>${d.sv.e}</span>${t.sv[d.id] > 1 ? `<i>×${t.sv[d.id]}</i>` : ''}</button>` : '<div class="tb-sv empty"></div>').join('')}</div>
+    <div id="tb-svinfo"></div>
+    ${Object.entries(REGIONS).map(([rk, r]) => `<div class="g-sect" lang="ja"><i class="tb-rdot" style="background:${r.c}"></i>${esc(r.n)}</div>
+      <div class="tb-alb">${DESTS.filter((d) => d.r === rk).map((d) => `<div class="tb-ad"><span class="tb-adn" lang="ja">${d.e} ${esc(d.n)}</span><div>${travs.map((tr) => {
+        const k = tr.id + ':' + d.id;
+        if (!CARDS[tr.id]?.[d.id]) return '';
+        return got[k] != null ? `<button class="tb-ac ${t.mail[got[k]].rare ? 'rare' : ''}" data-i="${got[k]}">${travFace(tr.id)}</button>` : '<span class="tb-ac empty">？</span>';
+      }).join('')}</div></div>`).join('')}</div>`).join('')}`;
+  box.querySelector('.g-back2').onclick = () => history.back();
+  box.querySelectorAll('.tb-ac[data-i]').forEach((b) => b.onclick = () => NAV({ v: 'tabi-mail', i: +b.dataset.i }));
+  box.querySelectorAll('.tb-sv[data-d]').forEach((b) => b.onclick = () => {
+    const d = DST[b.dataset.d], sv = d.sv; sfx('tap');
+    box.querySelector('#tb-svinfo').innerHTML = `<div class="tb-svcard"><span>${sv.e}</span><b lang="ja"><ruby>${esc(sv.n)}<rt>${sv.n === sv.y ? '' : esc(sv.y)}</rt></ruby></b><small lang="ja">${esc(d.n)}</small><em>${esc(sv.zh)}</em></div>`;
+  });
+}

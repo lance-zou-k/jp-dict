@@ -431,7 +431,7 @@ export async function renderPractice(box, state, ctx) {
       else if (n === k) b.classList.add('wrong');
     });
     const exp = box.querySelector('.qexp');
-    exp.innerHTML = `<div class="qres ${ok ? 'ok' : 'ng'}">${ok ? '✓ 正确' : `✗ 正确答案是 ${q.a}`}${gain && gain.xp ? `<span class="qgain ${gain.crit ? 'crit' : ''}">${gain.crit ? '会心！' : ''}+${gain.xp} XP</span>` : ''}</div>
+    exp.innerHTML = `<div class="qres ${ok ? 'ok' : 'ng'}">${ok ? '✓ 正确' : `✗ 正确答案是 ${q.a}`}${gain && gain.xp ? `<span class="qgain ${gain.crit ? 'crit' : ''}">${gain.crit ? '会心！' : ''}+${gain.xp} XP${gain.cuke ? ` · 🥒+${gain.cuke}` : ""}</span>` : ''}</div>
       <div class="qfull" lang="ja">${qHtml(q.q).replace(/<span class="blank">（　　　）<\/span>/, `<span class="fill">${optHtml(q.o[q.a - 1])}</span>`)}</div>
       ${q.tr ? `<div class="qtr" lang="zh-CN">${esc(q.tr)}</div>` : ''}
       <div class="qpoint">${q.tags && q.tags.length ? `考查词：<span lang="ja">${esc(q.point)}</span>　<small>${q.tags.map(esc).join('・')}</small>` : `考点：<span lang="ja">${esc(q.point)}</span>`}</div>
@@ -450,7 +450,7 @@ export async function renderPractice(box, state, ctx) {
     const weak = groupBy(results.filter((r) => !r.ok), (r) => r.q.tags?.[0] || r.q.point);
     const worst = [...weak].sort((a, b) => b[1].length - a[1].length)[0];
     box.innerHTML = `<div class="qdone">
-      ${F && F.streak ? `<div class="qstreak"><b>🔥 ${F.streak}</b><span>天连续打卡${F.shielded ? `（🛡 保护了 ${F.shielded} 天）` : ''}</span><small>🎫 获得旅券 ×1 · 去「旅」开启今日事件</small></div>` : ''}
+      ${F && F.streak ? `<div class="qstreak"><b>🔥 ${F.streak}</b><span>天连续打卡${F.shielded ? `（🛡 保护了 ${F.shielded} 天）` : ''}</span><small>🎫 旅券 ×1 · 🥒 +10 · 去「旅」开启今日事件</small></div>` : ''}
       <div class="qscore">${ok} / ${results.length}</div>
       <div class="muted">${title}</div>
       <div class="qsumrow"><div><b>+${S.xp}</b><span>XP</span></div><div><b>${S.best}</b><span>最长连对</span></div><div><b>${results.length ? Math.round((ok / results.length) * 100) : 0}%</b><span>正确率</span></div></div>
