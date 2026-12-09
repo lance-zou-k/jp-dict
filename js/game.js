@@ -687,12 +687,28 @@ function story(box, state) {
   // replay state up to i (background / characters)
   for (let k = 0; k < i && k < S.lines.length; k++) { const l = S.lines[k]; if (l.bg) bg = l.bg; if (l.show) onstage = l.show; }
   box.innerHTML = `<div class="g-vn"><div class="g-vnbg"></div><div class="g-vnchars"></div>
-    <div class="g-vntop"><button class="g-back2">‹</button><span lang="ja">${esc(S.title)}</span>${resumed ? '<button class="g-vnre" title="从头开始">⟲</button>' : ''}<button class="g-vnzh">中</button></div>
+    <div class="g-vntop"><button class="g-back2">‹</button><span lang="ja">${esc(S.title)}</span>${resumed ? '<button class="g-vnre" title="从头开始">⟲</button>' : ''}<button class="g-vnlog" title="回看">≡</button><button class="g-vnzh">中</button></div>
     <div class="g-vnbox" id="g-vnbox"></div></div>`;
   box.querySelector('.g-back2').onclick = () => history.back();
   box.querySelector('.g-vnre')?.addEventListener('click', () => { if (confirm('从头开始这段剧情？')) { delete G.vnPos[state.id]; save(); NAV({ v: state.v, id: state.id, i: 0 }, true); } });
   let zhOn = false;
   box.querySelector('.g-vnzh').onclick = (e) => { zhOn = !zhOn; e.target.classList.toggle('on', zhOn); box.querySelectorAll('.g-vnzhline').forEach((z) => z.hidden = !zhOn); };
+  const logView = () => {
+    const rows = [];
+    for (let k = 0; k <= i && k < S.lines.length; k++) {
+      const l = S.lines[k];
+      if (l.ja) { const c = CHARS[l.c] || CHARS.narr; rows.push(`<div class="g-logrow ${l.c === 'narr' ? 'narr' : ''}">${c.name ? `<b style="color:${c.color}">${esc(c.name)}</b>` : ''}<div lang="ja">${rb(l.ja)}</div>${l.zh ? `<small lang="zh-CN">${esc(l.zh)}</small>` : ''}</div>`); }
+      else if (l.choice && k < i) { const q = prepare(l.choice); rows.push(`<div class="g-logrow q"><div lang="ja">${rb(q.q)}</div><div class="g-logans" lang="ja">→ ${rb(q.o[q.a - 1])}</div></div>`); }
+      else if (l.yokai && k < i) rows.push(`<div class="g-logrow sys">✨ 遇见了 <span lang="ja">${esc(YK[l.yokai].name)}</span></div>`);
+    }
+    const ov = document.createElement('div');
+    ov.className = 'g-vnlogv';
+    ov.innerHTML = `<div class="g-loghead"><b>回看</b><button>✕</button></div><div class="g-logbody">${rows.join('') || '<div class="g-logrow sys">还没有内容</div>'}</div>`;
+    box.querySelector('.g-vn').appendChild(ov);
+    const bd = ov.querySelector('.g-logbody'); bd.scrollTop = bd.scrollHeight;
+    ov.querySelector('button').onclick = (e) => { e.stopPropagation(); ov.remove(); };
+  };
+  box.querySelector('.g-vnlog').onclick = (e) => { e.stopPropagation(); logView(); };
   const setBg = () => { const el = box.querySelector('.g-vnbg'); el.className = 'g-vnbg'; if (bg.startsWith('scene:')) { el.style.backgroundImage = ''; el.classList.add('sc-' + bg.slice(6)); } else el.style.backgroundImage = `url('${img(bg)}')`; };
   const setChars = () => {
     box.querySelector('.g-vnchars').innerHTML = '';
@@ -730,6 +746,7 @@ function story(box, state) {
         if (!ok) { sfx('ng'); b.classList.add('wrong'); b.disabled = true; vb.classList.remove('shake'); void vb.offsetWidth; vb.classList.add('shake'); return; }
         sfx('ok');
         vb.querySelector('.g-opts').classList.add('done');
+        vb.querySelectorAll('.g-opt').forEach((x) => { x.disabled = true; x.onclick = null; });
         b.classList.add('right');
         const ex = vb.querySelector('.g-qexp');
         ex.innerHTML = `<div class="g-point">考点：${esc(q.point)}</div><div class="g-exptext">${esc(q.ex)}</div><button class="g-cta" id="g-vc">继续 ›</button>`;

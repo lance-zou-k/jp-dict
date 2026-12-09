@@ -350,7 +350,7 @@ async function selectQuestions(sel) {
     case 'daily': {
       const D = meta().daily; const all = await allQuestions();
       const by = Object.fromEntries(all.map((q) => [q.uid, q]));
-      return { title: '每日一练', daily: true, list: (D?.uids || []).map((u) => by[u]).filter(Boolean), i: D?.i || 0, results: (D?.res || []).map(([u, ok]) => ({ q: by[u], ok })).filter((r) => r.q) };
+      return { title: '每日一练', daily: true, list: (D?.uids || []).map((u) => by[u]).filter(Boolean), i: D?.i || 0, results: (D?.res || []).map(([u, ok]) => ({ q: by[u], ok })).filter((r) => r.q), answered: { ...(D?.ans || {}) } };
     }
     default: return { title: '随机 20 题', list: shuffle(qs.slice()).slice(0, 20) };
   }
@@ -368,10 +368,10 @@ const sessions = new Map(); // sid -> {title, list, i, results, answered}
 export async function renderPractice(box, state, ctx) {
   let S = sessions.get(state.sid);
   if (!S) {
-    S = { i: 0, results: [], ...(await selectQuestions(state.sel)), answered: {}, combo: 0, best: 0, xp: 0, hints: bonus().hint || 0, gone: {} };
+    S = { i: 0, results: [], answered: {}, ...(await selectQuestions(state.sel)), combo: 0, best: 0, xp: 0, hints: bonus().hint || 0, gone: {} };
     sessions.set(state.sid, S);
   }
-  const persist = () => { if (!S.daily) return; const M = meta(); if (M.daily) { M.daily.i = S.i; M.daily.res = S.results.map((r) => [r.q.uid, r.ok ? 1 : 0]); saveMeta(M); } };
+  const persist = () => { if (!S.daily) return; const M = meta(); if (M.daily) { M.daily.i = S.i; M.daily.res = S.results.map((r) => [r.q.uid, r.ok ? 1 : 0]); M.daily.ans = S.answered; saveMeta(M); } };
   const { title, list } = S;
   if (!list.length) { box.innerHTML = '<div class="pagehead"><h2>没有题目</h2></div>'; return; }
   const show = () => {
