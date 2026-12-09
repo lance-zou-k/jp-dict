@@ -207,6 +207,9 @@ function radarCard(qs, p, M) {
 }
 
 const DAILY_N = 15;
+function newDaily(qs, p, lv) {
+  return { day: dayNum(), lv, uids: buildRound(qs, p, lv).list.map((q) => q.uid), i: 0, res: [], ans: {} };
+}
 function buildRound(qs, p, lv) {
   const today = dayNum();
   const pool = qs.filter((q) => q.lv === lv);
@@ -313,7 +316,7 @@ export async function renderHome(box, ctx) {
   box.querySelector('.qrd-go')?.addEventListener('click', (e) => start({ k: 'axis', v: e.target.dataset.ax }));
   box.querySelector('#q-daily').onclick = () => {
     if (done) return start({ k: 'review' });
-    if (!D) { const r = buildRound(qs, p, ui.lv); M.daily = { day: today, lv: ui.lv, uids: r.list.map((q) => q.uid), i: 0, res: [] }; saveMeta(M); }
+    if (!D) { M.daily = newDaily(qs, p, ui.lv); saveMeta(M); }
     start({ k: 'daily' });
   };
   box.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => { ui.mode = b.dataset.m; saveUi(); renderHome(box, ctx); });
@@ -348,9 +351,15 @@ async function selectQuestions(sel) {
     }
     case 'review': return { title: '加练一组', list: buildRound(await allQuestions(), p, sel.lv).list };
     case 'daily': {
-      const D = meta().daily; const all = await allQuestions();
+      // a round belongs to one study day: an old one (page reopened the next day) is replaced, never replayed
+      const M = meta(); const all = await allQuestions(); const today = dayNum();
+      if (!M.daily || M.daily.day !== today) { M.daily = newDaily(all, p, sel.lv); saveMeta(M); }
+      const D = M.daily;
       const by = Object.fromEntries(all.map((q) => [q.uid, q]));
-      return { title: '每日一练', daily: true, list: (D?.uids || []).map((u) => by[u]).filter(Boolean), i: D?.i || 0, results: (D?.res || []).map(([u, ok]) => ({ q: by[u], ok })).filter((r) => r.q), answered: { ...(D?.ans || {}) } };
+      const list = D.uids.map((u) => by[u]).filter(Boolean);
+      // only the question you were on keeps its answer (answered but not yet moved past); saved by uid
+      const cur = list[D.i]; const k = cur && D.ans && !Array.isArray(D.ans) && typeof D.ans[cur.uid] === 'number' ? D.ans[cur.uid] : 0;
+      return { title: '每日一练', daily: true, day: today, list, i: D.i || 0, results: (D.res || []).map(([u, ok]) => ({ q: by[u], ok })).filter((r) => r.q), answered: k ? { [D.i]: k } : {} };
     }
     default: return { title: '随机 20 题', list: shuffle(qs.slice()).slice(0, 20) };
   }
@@ -367,11 +376,12 @@ const sessions = new Map(); // sid -> {title, list, i, results, answered}
 
 export async function renderPractice(box, state, ctx) {
   let S = sessions.get(state.sid);
+  if (S && S.daily && S.day !== dayNum()) S = null; // app left open overnight: start today's round
   if (!S) {
     S = { i: 0, results: [], answered: {}, ...(await selectQuestions(state.sel)), combo: 0, best: 0, xp: 0, hints: bonus().hint || 0, gone: {} };
     sessions.set(state.sid, S);
   }
-  const persist = () => { if (!S.daily) return; const M = meta(); if (M.daily) { M.daily.i = S.i; M.daily.res = S.results.map((r) => [r.q.uid, r.ok ? 1 : 0]); M.daily.ans = S.answered; saveMeta(M); } };
+  const persist = () => { if (!S.daily) return; const M = meta(); if (M.daily && M.daily.day === S.day) { M.daily.i = S.i; M.daily.res = S.results.map((r) => [r.q.uid, r.ok ? 1 : 0]); const cur = list[S.i]; M.daily.ans = cur && S.answered[S.i] ? { [cur.uid]: S.answered[S.i] } : {}; saveMeta(M); } };
   const { title, list } = S;
   if (!list.length) { box.innerHTML = '<div class="pagehead"><h2>没有题目</h2></div>'; return; }
   const show = () => {
