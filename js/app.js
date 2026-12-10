@@ -129,7 +129,9 @@ async function collect(raw) {
     if (ex) { if (!ex.titles.includes(title)) ex.titles.push(title); return; }
     if (seenM.has(k)) return;
     seenM.add(k);
-    rows.push({ w: display, mk: k, titles: [title], note, src: 'm' });
+    // Yomitan heads read "目を通す【めをとおす】": look the entry up by the word, show the reading apart
+    const m = display.match(/^(.+?)【(.+)】$/);
+    rows.push({ w: m ? m[1] : display, r: m ? m[2] : undefined, mk: k, titles: [title], note, src: 'm' });
   };
   for (const k of keys) {
     if (builtinReady) B.exact(k).forEach((id) => addB(id));
