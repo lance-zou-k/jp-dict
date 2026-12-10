@@ -272,3 +272,5 @@ nav button { font-size: 11px; }
 .qrd-rows em { font-style: normal; font-weight: 800; text-align: center; }
 .qrd-rows .none { opacity: .45; }
 .g-S { color: #e6a800; } .g-A { color: #2e9d57; } .g-B { color: var(--accent); } .g-C { color: #d08b00; } .g-D { color: var(--danger); }
+#results li.split { cursor: default; font-size: 15px; padding: 8px 14px; }
+#results li.split i { color: var(--muted, #999); font-style: normal; margin: 0 4px; }

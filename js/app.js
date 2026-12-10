@@ -142,7 +142,15 @@ async function collect(raw) {
       if (builtinReady) B.exact(nb).forEach((id) => { if (!type || B.kinds[id].includes(type)) addB(id, note); });
       // MDX entries carry no part of speech: only trust verb/adjective-looking bases
       const looks = !type || (type === 'v' ? /[うくぐすつぬぶむる]$/.test(nb) : /い$/.test(nb));
-      if (looks && nb.length >= 2) for (const d of dicts) d.exact(nb).forEach((i) => addM(nb, d.keyOf(i), d.meta.title, note));
+      if (looks && nb.length >= 2 && !labels.includes('连用形・名词')) for (const d of dicts) d.exact(nb).forEach((i) => addM(nb, d.keyOf(i), d.meta.title, note));
+    }
+  }
+  // a phrase or compound no dictionary has as one word: split it into the longest words it does have
+  if (builtinReady && !rows.length) {
+    const parts = segment(keys[keys.length - 1]);
+    if (parts.filter((x) => x.ids.length).length >= 2) {
+      rows.push({ split: parts.map((x) => x.s) });
+      for (const x of parts) if (x.ids.length && !/^[ぁ-ゖ]$/.test(x.s)) addB(x.ids[0], `「${q}」的一部分：${x.s}${x.note ? `（${x.note}）` : ''}`);
     }
   }
   for (const k of keys) {
@@ -150,6 +158,35 @@ async function collect(raw) {
     for (const d of dicts) d.prefix(k, 15).forEach((nk) => d.exact(nk).slice(0, 2).forEach((i) => addM(nk, d.keyOf(i), d.meta.title)));
   }
   return rows.slice(0, 80);
+}
+
+// Greedy longest match: at each position take the longest stretch that is a builtin word,
+// directly or after deinflection (順番に抜け出した → 順番・に・抜け出した).
+function lookupPiece(t) {
+  const ids = B.exact(t);
+  if (ids.length) return { ids };
+  for (const [base, { labels, type }] of deinflect(t)) {
+    const hit = B.exact(norm(base)).filter((id) => !type || B.kinds[id].includes(type));
+    if (hit.length) return { ids: hit, note: `${base}${labels.length ? '・' + labels.join('・') : ''}` };
+  }
+  return null;
+}
+function segment(text) {
+  const out = [];
+  let i = 0;
+  while (i < text.length) {
+    let got = null;
+    for (let n = Math.min(12, text.length - i); n >= 1; n--) {
+      const t = text.slice(i, i + n);
+      const hit = lookupPiece(t);
+      if (hit) { got = { s: t, ...hit }; break; }
+    }
+    if (!got) got = { s: text[i], ids: [] };
+    const last = out[out.length - 1];
+    if (!got.ids.length && last && !last.ids.length) last.s += got.s; else out.push(got);
+    i += got.s.length;
+  }
+  return out;
 }
 
 async function doSearch(raw) {
@@ -167,7 +204,7 @@ async function doSearch(raw) {
     ul.innerHTML = `<li class="empty">没有找到「${esc(raw)}」</li>`;
     return;
   }
-  ul.innerHTML = rows.map((r, i) => `<li data-i="${i}" data-w="${esc(r.w)}" ${r.id !== undefined ? `data-id="${r.id}"` : ''}>
+  ul.innerHTML = rows.map((r, i) => r.split ? `<li class="split"><span class="muted">拆分</span> <span lang="ja">${r.split.map(esc).join('<i>｜</i>')}</span></li>` : `<li data-i="${i}" data-w="${esc(r.w)}" ${r.id !== undefined ? `data-id="${r.id}"` : ''}>
       <div class="row1"><span class="w" lang="ja">${esc(r.w)}</span>${r.r ? `<span class="r" lang="ja">【${esc(r.r)}】</span>` : ''}
       ${r.titles ? `<span class="tag">${esc(r.titles.join('・'))}</span>` : ''}</div>
       ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
@@ -314,7 +351,7 @@ function openWord(w) {
 async function lookupText(text) {
   const rows = await collect(text);
   const first = rows[0];
-  if (first && (norm(first.w) === norm(text) || first.note || rows.length === 1)) navigate({ v: 'entry', w: first.w, id: first.id });
+  if (first && !first.split && (norm(first.w) === norm(text) || first.note || rows.length === 1)) navigate({ v: 'entry', w: first.w, id: first.id });
   else { input.value = text; navigate({ v: 'search', q: text }); }
 }
 
