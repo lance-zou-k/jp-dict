@@ -641,7 +641,27 @@ $('#offline-btn').addEventListener('click', async () => {
   } catch (e) {
     $('#boot').textContent = '内置词典加载失败（第一次打开需要联网）。' + e.message;
   }
+  autoSync();
 })();
+
+// Pull new question banks and dictionaries from the private repo in the background,
+// at most every 6 hours, so files added there show up without pressing 同步.
+async function autoSync() {
+  const cfg = getSync();
+  if (!cfg.repo || !cfg.token || !navigator.onLine || Date.now() - (cfg.last || 0) < 6 * 3600e3) return;
+  try {
+    const rep = await syncNow((t) => { $('#sync-status').textContent = t; });
+    $('#sync-status').textContent = rep.length ? '✓ 自动更新：' + rep.join('、') : '';
+    if (rep.length) {
+      if (current.v === 'dicts') renderDicts();
+      const n = document.createElement('div');
+      n.className = 'autosync';
+      n.textContent = '✓ 已从私有仓库更新：' + rep.join('、');
+      document.body.append(n);
+      setTimeout(() => n.remove(), 6000);
+    }
+  } catch (e) { console.warn('auto sync', e); $('#sync-status').textContent = ''; }
+}
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js');
