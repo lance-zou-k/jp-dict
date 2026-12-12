@@ -275,3 +275,16 @@ nav button { font-size: 11px; }
 #results li.split { cursor: default; font-size: 15px; padding: 8px 14px; }
 #results li.split i { color: var(--muted, #999); font-style: normal; margin: 0 4px; }
 .autosync { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 76px); z-index: 50; background: var(--card); color: var(--text, inherit); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+.trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.trail a { color: var(--accent); cursor: pointer; padding: 2px 4px; border-radius: 6px; background: var(--accent-soft); }
+.trail i { font-style: normal; color: var(--muted); }
+.trail b { font-weight: 600; color: var(--fg); }
+.taphint { margin: 18px 0 4px; font-size: 12px; color: var(--muted); text-align: center; }
+.tappop { position: fixed; left: 12px; right: 12px; z-index: 60; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.22); padding: 6px; max-width: 460px; margin: 0 auto; }
+.tappop .tp-h { font-size: 13px; color: var(--muted); padding: 6px 10px 8px; border-bottom: 1px solid var(--line); }
+.tappop .tp-h b { color: var(--accent); font-size: 15px; }
+.tappop button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; background: none; border: 0;
+  border-radius: 10px; padding: 9px 10px; color: var(--fg); font-size: 18px; }
+.tappop button:active { background: var(--accent-soft); }
+.tappop button small { font-size: 12px; color: var(--muted); margin-top: 1px; }

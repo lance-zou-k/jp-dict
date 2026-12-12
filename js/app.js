@@ -59,6 +59,7 @@ function showView(v) {
   document.body.classList.toggle('in-tabi', vv === 'tabi');
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'entry' && b.dataset.v === 'search') || (v === 'practice' && b.dataset.v === 'quiz') || (v.startsWith('tabi') && b.dataset.v === 'tabi')));
   hideSelBtn();
+  if (typeof hideTapPop === 'function') hideTapPop();
 }
 
 async function render(state) {
@@ -69,7 +70,7 @@ async function render(state) {
     doSearch(state.q || '');
   } else if (state.v === 'entry') {
     showView('entry');
-    await renderEntry(state.w, state.id);
+    await renderEntry(state.w, state.id, state.trail || []);
   } else if (state.v === 'history') { showView('history'); renderHistory(); }
   else if (state.v === 'words') { showView('words'); renderWords(); }
   else if (state.v === 'dicts') { showView('dicts'); renderDicts(); }
@@ -282,7 +283,7 @@ async function gatherMdx(w, readings) {
   return out;
 }
 
-async function renderEntry(w, id) {
+async function renderEntry(w, id, trail = []) {
   const box = $('#entry');
   box.innerHTML = '<div class="loading">加载中…</div>';
   let recs = [];
@@ -302,6 +303,7 @@ async function renderEntry(w, id) {
   const starred = isStarred(w);
 
   box.innerHTML = `
+    ${trail.length ? `<div class="trail">${trail.map((t, i) => `<a data-back="${trail.length - i}" lang="ja">${esc(t)}</a>`).join('<i>›</i>')}<i>›</i><b lang="ja">${esc(w)}</b></div>` : ''}
     <div class="hw"><h1 lang="ja">${esc(w)}</h1>
       <button class="star ${starred ? 'on' : ''}" aria-label="生词本">${starred ? '★' : '☆'}</button></div>
     ${readings.length ? `<div class="reading" lang="ja">${readings.map(esc).join('・')}</div>` : ''}
@@ -319,7 +321,9 @@ async function renderEntry(w, id) {
         ${zhB.map((r) => `<div class="src">维基词典（中文）${r.zFrom ? `（「${esc(r.zFrom)}」条）` : ''}</div>${r.z.map((b) => blockHtml(b, true)).join('')}`).join('')}
         ${!zhCount ? '<div class="none">没有中文释义</div>' : ''}
       </div>
-    </section>`;
+    </section>
+    <div class="taphint">点释义里的任意词可以直接查（连在一起的词会让你选查哪部分）</div>`;
+  box.querySelectorAll('.trail a[data-back]').forEach((a) => a.addEventListener('click', () => history.go(-a.dataset.back)));
 
   const fill = (list, tag) => list.forEach((m, i) => {
     const host = box.querySelector(`.mdx[data-m="${tag}${i}"]`);
@@ -433,6 +437,116 @@ selBtn.addEventListener('click', () => {
   history.replaceState({ ...current, scroll: window.scrollY }, '');
   lookupText(selText);
 });
+
+// ---------------- tap a word in a definition to look it up ----------------
+// Works inside the built-in entries and inside imported dictionaries (shadow DOM): find the character
+// under the finger, then every dictionary word (directly or after deinflection) that covers it.
+const JP = /[ぁ-ゖァ-ヺー々一-鿿㐀-䶿豈-﫿]/;
+function textNodes(el) {
+  const out = [];
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) out.push(n);
+  return out;
+}
+function charAtPoint(el, x, y) {
+  const r = document.createRange();
+  for (const n of textNodes(el)) {
+    for (let i = 0; i < n.data.length; i++) {
+      r.setStart(n, i); r.setEnd(n, i + 1);
+      for (const b of r.getClientRects()) if (x >= b.left - 1 && x <= b.right + 1 && y >= b.top - 1 && y <= b.bottom + 1) return { node: n, off: i };
+    }
+  }
+  return null;
+}
+function blockOf(node, stop) {
+  let last = node.parentElement;
+  for (let el = node.parentElement; el && el !== stop; el = el.parentElement) {
+    if (!/^inline|^ruby|^contents/.test(getComputedStyle(el).display)) return el;
+    last = el;
+  }
+  return stop || last;
+}
+async function candidatesAt(text, pos) {
+  let a = pos, b = pos + 1;
+  while (a > 0 && JP.test(text[a - 1])) a--;
+  while (b < text.length && JP.test(text[b])) b++;
+  const dicts = await enabledDicts();
+  const found = new Map();
+  const add = (w, id, s, e, note) => {
+    const ex = found.get(w);
+    if (!ex || e - s > ex.e - ex.s) found.set(w, { w, id, s, e, note });
+  };
+  for (let s = Math.max(a, pos - 10); s <= pos; s++) {
+    for (let e = pos + 1; e <= Math.min(b, s + 16); e++) {
+      const t = text.slice(s, e);
+      const n = norm(t);
+      if (builtinReady) {
+        const ids = B.exact(n);
+        if (ids.length) { const id = ids.find((i) => B.words[i] === t) ?? ids[0]; add(B.head(id).w, id, s, e, ''); }
+      }
+      for (const d of dicts) if (d.exact(n).length && !(builtinReady && B.exact(n).length)) add(t, undefined, s, e, '');
+      if (t.length < 2) continue;
+      for (const [base, { labels, type }] of deinflect(t)) {
+        const nb = norm(base);
+        const note = `${t} → ${base}${labels.length ? `（${labels.join('・')}）` : ''}`;
+        if (builtinReady) {
+          // some headwords carry no part of speech: accept those too
+          const ids = B.exact(nb).filter((i) => !type || !B.kinds[i] || B.kinds[i].includes(type));
+          if (ids.length) { add(B.head(ids[0]).w, ids[0], s, e, note); continue; }
+        }
+        const looks = !type || (type === 'v' ? /[うくぐすつぬぶむる]$/.test(nb) : /い$/.test(nb));
+        if (looks && nb.length >= 2 && !labels.includes('连用形・名词') && dicts.some((d) => d.exact(nb).length)) add(base, undefined, s, e, note);
+      }
+    }
+  }
+  let list = [...found.values()];
+  // kana right after a kanji belongs to that word (大まか is not 大 + まか); a lone kana only when nothing else covers the spot
+  const KANJI = /[々一-鿿㐀-䶿豈-﫿]/, HIRA = /[ぁ-ゖ]/;
+  const real = list.filter((c) => !(HIRA.test(text[c.s]) && c.s > 0 && KANJI.test(text[c.s - 1])) && (c.e - c.s > 1 || !HIRA.test(text[c.s])));
+  if (real.length) list = real;
+  list.sort((x, y) => (y.e - y.s) - (x.e - x.s) || x.s - y.s);
+  return list.slice(0, 6);
+}
+const tapPop = document.createElement('div');
+tapPop.className = 'tappop';
+tapPop.hidden = true;
+document.body.append(tapPop);
+function hideTapPop() { tapPop.hidden = true; }
+function goWord(c) {
+  hideTapPop();
+  history.replaceState({ ...current, scroll: window.scrollY }, '');
+  navigate({ v: 'entry', w: c.w, id: c.id, trail: [...(current.trail || []), current.w].slice(-12) });
+}
+async function onTap(e) {
+  if (current.v !== 'entry') return;
+  const path = e.composedPath();
+  if (path.includes(tapPop)) return;
+  hideTapPop();
+  if (path.some((el) => el instanceof Element && el.matches('a, button, summary, input, .trail, .taphint'))) return;
+  const sel = getSelection();
+  if (sel && !sel.isCollapsed) return;
+  const box = $('#entry');
+  const target = path[0] instanceof Element ? path[0] : path[0]?.parentElement;
+  if (!target || !path.includes(box)) return;
+  const hit = charAtPoint(target, e.clientX, e.clientY);
+  if (!hit || !JP.test(hit.node.data[hit.off])) return;
+  const root = hit.node.getRootNode();
+  const block = blockOf(hit.node, root instanceof ShadowRoot ? null : box) || hit.node.parentElement;
+  let text = '', pos = -1;
+  for (const n of textNodes(block)) { if (n === hit.node) pos = text.length + hit.off; text += n.data; }
+  if (pos < 0) return;
+  const list = await candidatesAt(text, pos);
+  if (!list.length) return;
+  if (list.length === 1) return goWord(list[0]);
+  tapPop.innerHTML = `<div class="tp-h" lang="ja">${esc(text.slice(Math.max(0, pos - 8), pos))}<b>${esc(text[pos])}</b>${esc(text.slice(pos + 1, pos + 9))}</div>
+    ${list.map((c, i) => `<button data-i="${i}"><span lang="ja">${esc(c.w)}</span>${c.note ? `<small lang="ja">${esc(c.note)}</small>` : ''}</button>`).join('')}`;
+  tapPop.querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => goWord(list[+bt.dataset.i])));
+  tapPop.hidden = false;
+  const h = tapPop.offsetHeight, vh = innerHeight;
+  tapPop.style.top = (e.clientY + 18 + h < vh - 70 ? e.clientY + 18 : Math.max(8, e.clientY - h - 18)) + 'px';
+}
+document.addEventListener('click', onTap);
+window.addEventListener('scroll', hideTapPop, { passive: true });
 
 // ---------------- history & words ----------------
 function listHtml(items, empty) {
