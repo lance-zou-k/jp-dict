@@ -3,6 +3,8 @@ import { norm, isRomaji, romaji2hira, deinflect } from './kana.js';
 import * as store from './store.js';
 import * as quiz from './quiz.js';
 import * as game from './game.js';
+import * as listen from './listen.js';
+import { speak } from './tts.js';
 import { getSync, saveSync, syncNow } from './sync.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -54,10 +56,10 @@ function navigate(state, replace = false) {
 window.addEventListener('popstate', (e) => render(e.state || { v: 'search', q: '' }));
 
 function showView(v) {
-  const vv = v.startsWith('tabi') ? 'tabi' : v;
+  const vv = v.startsWith('tabi') ? 'tabi' : v === 'listen' ? 'practice' : v;
   document.querySelectorAll('.view').forEach((el) => { el.hidden = el.id !== 'view-' + vv; });
   document.body.classList.toggle('in-tabi', vv === 'tabi');
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'entry' && b.dataset.v === 'search') || (v === 'practice' && b.dataset.v === 'quiz') || (v.startsWith('tabi') && b.dataset.v === 'tabi')));
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'entry' && b.dataset.v === 'search') || ((v === 'practice' || v === 'listen') && b.dataset.v === 'quiz') || (v.startsWith('tabi') && b.dataset.v === 'tabi')));
   hideSelBtn();
   if (typeof hideTapPop === 'function') hideTapPop();
 }
@@ -77,6 +79,7 @@ async function render(state) {
   else if (state.v === 'quiz') { showView('quiz'); await quiz.renderHome($('#quiz-home'), { navigate }); }
   else if (state.v.startsWith('tabi')) { showView(state.v); await game.render($('#tabi'), state, { navigate }); }
   else if (state.v === 'practice') { showView('practice'); await quiz.renderPractice($('#practice'), state, { navigate }); }
+  else if (state.v === 'listen') { showView('practice'); await listen.renderListen($('#practice'), state, { navigate }); }
   window.scrollTo(0, state.scroll || 0);
 }
 
@@ -235,7 +238,7 @@ function blockHtml(b, zh) {
       ${s.t ? s.t.map((t) => `<span class="stag">${esc(t)}</span>`).join('') : ''}
       <span class="gloss" ${zh ? 'lang="zh-CN"' : 'lang="ja"'}>${esc(s.g)}</span>
       ${s.f && !zh ? s.f.map((w) => ` <a class="chip" data-w="${esc(w)}">→ ${esc(w)}</a>`).join('') : ''}
-      ${s.x ? `<ul class="ex">${s.x.map((x) => `<li><span lang="ja">${esc(x[0])}</span>${x[1] ? `<span class="exr" ${zh ? 'lang="zh-CN"' : 'lang="ja"'}>${esc(x[1])}</span>` : ''}</li>`).join('')}</ul>` : ''}
+      ${s.x ? `<ul class="ex">${s.x.map((x) => `<li>${zh ? '' : `<button class="say sm" data-say="${esc(x[0])}">🔊</button>`}<span lang="ja">${esc(x[0])}</span>${x[1] ? `<span class="exr" ${zh ? 'lang="zh-CN"' : 'lang="ja"'}>${esc(x[1])}</span>` : ''}</li>`).join('')}</ul>` : ''}
     </li>`).join('');
   const rel = (label, arr) => (arr ? `<div class="rel"><span>${label}</span>${arr.map((w) => `<a class="chip" lang="ja" data-w="${esc(w)}">${esc(w)}</a>`).join('')}</div>` : '');
   return `<div class="blk">
@@ -304,7 +307,7 @@ async function renderEntry(w, id, trail = []) {
 
   box.innerHTML = `
     ${trail.length ? `<div class="trail">${trail.map((t, i) => `<a data-back="${trail.length - i}" lang="ja">${esc(t)}</a>`).join('<i>›</i>')}<i>›</i><b lang="ja">${esc(w)}</b></div>` : ''}
-    <div class="hw"><h1 lang="ja">${esc(w)}</h1>
+    <div class="hw"><h1 lang="ja">${esc(w)}</h1><button class="say" aria-label="朗读" data-say="${esc(readings[0] || w)}">🔊</button>
       <button class="star ${starred ? 'on' : ''}" aria-label="生词本">${starred ? '★' : '☆'}</button></div>
     ${readings.length ? `<div class="reading" lang="ja">${readings.map(esc).join('・')}</div>` : ''}
     ${accents.length ? `<div class="accent" lang="ja">${accents.map(esc).join('　')}</div>` : ''}
@@ -323,6 +326,7 @@ async function renderEntry(w, id, trail = []) {
       </div>
     </section>
     <div class="taphint">点释义里的任意词可以直接查（连在一起的词会让你选查哪部分）</div>`;
+  box.querySelectorAll('button.say').forEach((b) => b.addEventListener('click', () => speak(b.dataset.say)));
   box.querySelectorAll('.trail a[data-back]').forEach((a) => a.addEventListener('click', () => history.go(-a.dataset.back)));
 
   const fill = (list, tag) => list.map((m, i) => {

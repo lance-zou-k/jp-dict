@@ -290,3 +290,28 @@ nav button { font-size: 11px; }
 .tappop button small { font-size: 12px; color: var(--muted); margin-top: 1px; }
 #entry .tw { text-decoration-line: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: rgba(43,108,196,.5); text-decoration-skip-ink: none; }
 #entry .tw.b { text-decoration-color: rgba(214,128,20,.6); }
+/* listening */
+.qlisten { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 12px 10px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.qlisten small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.qlisten .primary { border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 700; background: var(--accent); color: #fff; }
+.lcard .lask { color: var(--muted); font-size: 14px; text-align: center; margin: 4px 0 10px; }
+.lplay { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 6px 0 16px; }
+.lbig { width: 86px; height: 86px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 38px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.lbig:active { transform: scale(.95); }
+.lslow { border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 20px; padding: 8px 14px; font-size: 14px; }
+.lslow.on { background: var(--accent-soft); border-color: var(--accent); }
+.lwarn { font-size: 13px; color: var(--danger); background: rgba(179,38,30,.08); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
+.ldict input { width: 100%; box-sizing: border-box; font-size: 22px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.ldict input.right { border-color: #2e9d57; background: rgba(46,157,87,.14); }
+.ldict input.wrong { border-color: var(--danger); background: rgba(179,38,30,.12); }
+.lkana { min-height: 24px; color: var(--accent); font-size: 18px; margin: 6px 4px; }
+.lbtns { display: flex; gap: 10px; }
+.lbtns button { flex: 1; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-size: 16px; }
+.lbtns .primary { background: var(--accent); color: #fff; border: 0; font-weight: 700; }
+.lans { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
+.lans b { font-size: 24px; }
+.lans span { color: var(--muted); }
+.lmini { border: 0; background: none; font-size: 18px; padding: 0 4px; }
+button.say { border: 0; background: none; font-size: 22px; padding: 4px 6px; cursor: pointer; }
+button.say.sm { font-size: 15px; padding: 0 4px 0 0; vertical-align: baseline; }
+.lbtns[hidden] { display: none; }

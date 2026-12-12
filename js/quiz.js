@@ -75,6 +75,7 @@ export function record(uid, ok) {
   p[uid] = r;
   setJSON(PROG_KEY, p);
 }
+export const progRec = (uid) => prog()[uid];
 const isWrong = (p, uid) => { const r = p[uid]; return !!r && (inSrs(r) ? r[4] < 2 : r[2] === 0); };
 const isDue = (r, today) => !!r && (inSrs(r) ? r[4] < 5 && r[5] != null && r[5] <= today : r[2] === 0);
 const isKnown = (r) => !!r && r[2] === 1 && !(inSrs(r) && r[4] < 2);
@@ -300,6 +301,7 @@ export async function renderHome(box, ctx) {
       <button class="primary" id="q-daily">${done ? '再练一组' : D ? '继续' : '开始'}</button>
       <div class="qd-sub">🎫 旅券 ×${M.tickets}<small>（开启「旅」的今日事件）</small>${bonus().shield ? `<span>🛡 断签保护 ${shieldLeft(M, today)}</span>` : ''}</div>
     </div>
+    <div class="qlisten"><div><b>🎧 听力</b><small>听词选字 · 听写 · 听句选义（${esc(ui.lv)}）</small></div><button class="primary" id="q-listen">开始</button></div>
     ${radarCard(qs, p, M)}
     <div class="qtop">
       <div class="qsum">${bar(s)}</div>
@@ -321,6 +323,7 @@ export async function renderHome(box, ctx) {
   };
   box.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => { ui.mode = b.dataset.m; saveUi(); renderHome(box, ctx); });
   const start = (sel) => ctx.navigate({ v: 'practice', sid: 's' + Date.now(), sel: { lv: ui.lv, ...sel } });
+  box.querySelector('#q-listen').onclick = () => ctx.navigate({ v: 'listen', sid: 'l' + Date.now(), lv: ui.lv });
   box.querySelector('#q-rand').onclick = () => start({ k: 'random' });
   box.querySelector('#q-wrong').onclick = () => start({ k: 'wrong' });
   box.querySelector('#q-new').onclick = () => start({ k: 'new' });
