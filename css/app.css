@@ -288,3 +288,5 @@ nav button { font-size: 11px; }
   border-radius: 10px; padding: 9px 10px; color: var(--fg); font-size: 18px; }
 .tappop button:active { background: var(--accent-soft); }
 .tappop button small { font-size: 12px; color: var(--muted); margin-top: 1px; }
+#entry .tw { text-decoration-line: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: rgba(43,108,196,.5); text-decoration-skip-ink: none; }
+#entry .tw.b { text-decoration-color: rgba(214,128,20,.6); }

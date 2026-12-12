@@ -325,12 +325,13 @@ async function renderEntry(w, id, trail = []) {
     <div class="taphint">点释义里的任意词可以直接查（连在一起的词会让你选查哪部分）</div>`;
   box.querySelectorAll('.trail a[data-back]').forEach((a) => a.addEventListener('click', () => history.go(-a.dataset.back)));
 
-  const fill = (list, tag) => list.forEach((m, i) => {
+  const fill = (list, tag) => list.map((m, i) => {
     const host = box.querySelector(`.mdx[data-m="${tag}${i}"]`);
-    renderMdx(host, m.d, m.hits.map((h) => h.html).join('<hr class="mdx-sep">'));
+    return renderMdx(host, m.d, m.hits.map((h) => h.html).join('<hr class="mdx-sep">')).then(() => host.shadowRoot);
   });
-  fill(mJa, 'ja');
-  fill(mZh, 'zh');
+  const shadows = [...fill(mJa, 'ja'), ...fill(mZh, 'zh')];
+  // underline every word that has an entry, once the imported dictionaries have rendered
+  Promise.all(shadows).then((roots) => markWords([box.querySelector('.sec-ja'), ...roots, box.querySelector('.sec-zh')], w));
 
   const tog = box.querySelector('.zh-toggle');
   tog.addEventListener('click', () => {
@@ -397,7 +398,7 @@ async function renderMdx(host, d, html) {
     const url = await d.resource(src);
     if (url) img.src = url; else img.remove();
   }
-  shadow.innerHTML = `<style>:host{display:block;overflow-wrap:anywhere;line-height:1.7} img{max-width:100%;height:auto} ${css}</style>` + doc.body.innerHTML;
+  shadow.innerHTML = `<style>:host{display:block;overflow-wrap:anywhere;line-height:1.7} img{max-width:100%;height:auto} ${css} ${TW_CSS}</style>` + doc.body.innerHTML;
   shadow.addEventListener('click', (e) => {
     const a = e.target.closest('a');
     if (!a) return;
@@ -466,6 +467,69 @@ function blockOf(node, stop) {
   }
   return stop || last;
 }
+// ---- mark the words that can be tapped ----
+// Greedy longest match over each run of Japanese text; neighbouring words alternate underline colours
+// so their boundaries stay visible. Done in small slices so the entry shows at once.
+const TW_CSS = `.tw{text-decoration-line:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-color:rgba(43,108,196,.5);text-decoration-skip-ink:none}
+.tw.b{text-decoration-color:rgba(214,128,20,.6)}`;
+const SKIP_KANA = new Set(['こと', 'もの', 'する', 'ある', 'いる', 'など', 'ない', 'ため', 'よう', 'その', 'この', 'それ', 'これ', 'また', 'なる', 'れる', 'られる', 'から', 'まで', 'より', 'ので', 'のに', 'として', 'という', 'ところ']);
+function hasEntry(t, dicts, memo) {
+  if (memo.has(t)) return memo.get(t);
+  const n = norm(t);
+  let ok = (builtinReady && B.exact(n).length > 0) || dicts.some((d) => d.exact(n).length);
+  if (!ok && t.length >= 2 && /[ぁ-ゖ]$/.test(t)) {
+    for (const [base, { labels, type }] of deinflect(t)) {
+      const nb = norm(base);
+      if (builtinReady && B.exact(nb).some((i) => !type || !B.kinds[i] || B.kinds[i].includes(type))) { ok = true; break; }
+      const looks = !type || (type === 'v' ? /[うくぐすつぬぶむる]$/.test(nb) : /い$/.test(nb));
+      if (looks && nb.length >= 2 && !labels.includes('连用形・名词') && dicts.some((d) => d.exact(nb).length)) { ok = true; break; }
+    }
+  }
+  memo.set(t, ok);
+  return ok;
+}
+async function markWords(roots, w) {
+  const dicts = await enabledDicts();
+  const memo = new Map();
+  let budget = performance.now() + 25, total = 0, flip = 0;
+  for (const root of roots) {
+    if (!root) continue;
+    const nodes = [];
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (JP.test(n.data) && !n.parentElement?.closest('a, rt, rp, style, script, button, .src, .tw, .stag, .pos') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+    });
+    for (let n; (n = tw.nextNode());) nodes.push(n);
+    for (const node of nodes) {
+      if (current.v !== 'entry' || current.w !== w || total > 20000) return;
+      const text = node.data;
+      total += text.length;
+      const frag = document.createDocumentFragment();
+      let i = 0, last = 0, any = false;
+      while (i < text.length) {
+        if (!JP.test(text[i])) { i++; continue; }
+        let end = i + 1;
+        while (end < text.length && JP.test(text[end])) end++;
+        let len = 0;
+        for (let n = Math.min(12, end - i); n >= 1; n--) if (hasEntry(text.slice(i, i + n), dicts, memo)) { len = n; break; }
+        if (!len) { i++; continue; }
+        const word = text.slice(i, i + len);
+        const kanaOnly = /^[ぁ-ゖ]+$/.test(word);
+        if (!(kanaOnly && (len < 2 || SKIP_KANA.has(word)))) {
+          if (i > last) frag.append(text.slice(last, i));
+          const sp = document.createElement('span');
+          sp.className = 'tw' + (flip++ % 2 ? ' b' : '');
+          sp.textContent = word;
+          frag.append(sp);
+          last = i + len; any = true;
+        }
+        i += len;
+      }
+      if (any) { if (last < text.length) frag.append(text.slice(last)); node.replaceWith(frag); }
+      if (performance.now() > budget) { await new Promise((r) => setTimeout(r)); budget = performance.now() + 25; }
+    }
+  }
+}
+
 async function candidatesAt(text, pos) {
   let a = pos, b = pos + 1;
   while (a > 0 && JP.test(text[a - 1])) a--;
